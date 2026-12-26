@@ -9,21 +9,28 @@ function crearJugador(idClase) {
   const clase = CLASES[idClase];
   jugador = {
     x: CONFIG.tamanoMundo / 2, y: CONFIG.tamanoMundo / 2 + 60,
-    clase: idClase, vida: 100, armadura: false,
+    clase: idClase, vida: 100, armadura: !!clase.armadura,
     hambre: CONFIG.hambreInicial, sed: CONFIG.sedInicial, bano: CONFIG.banoInicial,
     relojDano: { hambre: 0, sed: 0, bano: 0 }, // cuentan los segundos hasta el próximo daño
     maleta: new Array(clase.espacios).fill(null), // null = espacio vacío
     elegido: 0,        // espacio de la maleta que tiene en la mano
-    ramas: 0,
+    ramas: 0, madera: 0, carbon: 0, // esto no ocupa espacio en la maleta
     linterna: false, bateria: 100,
-    mira: 0,           // ángulo hacia donde apunta el mouse
-    lado: 1, andando: false, paso: 0,
+    mira: 0,           // ángulo hacia donde mira la cámara
+    cuerpo: 0,         // ángulo hacia donde mira su cuerpo
+    andando: false, paso: 0,
     espera: 0, golpe: 0, invencible: 0,
     dentro: false, durmiendo: false,
     enBano: 0,         // segundos que faltan para terminar en el baño
     ultimoDano: '',    // sirve para saber de qué murió
   };
   clase.objetos.forEach((id, i) => { jugador.maleta[i] = crearObjeto(id); });
+  // Extras comprados con diamantes
+  const tiene = id => progreso.extras.includes(id);
+  if (tiene('armadura')) jugador.armadura = true;
+  if (tiene('hacha')) jugador.maleta[clase.objetos.length] = crearObjeto('hacha');
+  jugador.gastoLinterna = tiene('linterna') ? 1.3 : 2.6;
+  if (tiene('perro')) mundo.perro = crearPerro();
 }
 
 function crearObjeto(id, balas) {
@@ -34,7 +41,7 @@ function crearObjeto(id, balas) {
 const objetoEnMano = () => jugador.maleta[jugador.elegido];
 function armaEnMano() {
   const o = objetoEnMano();
-  return o && OBJETOS[o.id].tipo !== 'comida' ? OBJETOS[o.id] : PUNO;
+  return o && (OBJETOS[o.id].tipo === 'cerca' || OBJETOS[o.id].tipo === 'lejos') ? OBJETOS[o.id] : PUNO;
 }
 
 function guardarEnMaleta(id, balas) { // devuelve false si no cabe
@@ -52,7 +59,7 @@ function actualizarJugador(dt) {
 
   // La linterna gasta batería de noche y se carga sola de día
   if (j.linterna && !j.dentro) {
-    j.bateria -= dt * 2.6;
+    j.bateria -= dt * j.gastoLinterna;
     if (j.bateria <= 0) { j.bateria = 0; j.linterna = false; avisar('La linterna se quedó sin batería. Se carga de día.'); }
   } else j.bateria = Math.min(100, j.bateria + dt * (esDeNoche() ? .8 : 3));
 
@@ -71,21 +78,28 @@ function actualizarJugador(dt) {
   j.andando = largo > 0;
   if (j.andando) {
     const corre = teclas.ShiftLeft || teclas.ShiftRight;
-    const v = corre ? CONFIG.velocidadCorrer : CONFIG.velocidad;
+    const barro = mundo.pantano.charcos.some(q => distancia(q, j) < q.r) ? .6 : 1; // en el pantano se camina lento
+    const v = (corre ? CONFIG.velocidadCorrer : CONFIG.velocidad) * barro;
     if (corre) j.sed = Math.max(0, j.sed - dt * .9);
-    j.x += dx / largo * v * dt; j.y += dy / largo * v * dt;
+    // "Adelante" es hacia donde mira la cámara: giramos el movimiento con seno y coseno
+    const adelante = -dy / largo, derecha = dx / largo, c = Math.cos(j.mira), s = Math.sin(j.mira);
+    const mx = c * adelante - s * derecha, my = s * adelante + c * derecha;
+    j.x += mx * v * dt; j.y += my * v * dt;
+    if (j.golpe <= 0 && !j.linterna) j.cuerpo = Math.atan2(my, mx);
     j.paso += dt * v / 16;
     if (Math.floor(j.paso / Math.PI) !== Math.floor((j.paso - dt * v / 16) / Math.PI)) sonar('paso');
   }
   chocar(j, 12);
 
-  j.mira = Math.atan2(raton.y - (j.y - 26), raton.x - j.x);
-  j.lado = Math.cos(j.mira) < 0 ? -1 : 1;
+  if (j.golpe > 0 || j.linterna) j.cuerpo = j.mira; // para pegar o alumbrar mira al frente
   if (raton.abajo || teclas.Space) usarMano();
 
-  if (!mundo.campamento.descubierto && distancia(j, mundo.campamento) < 480) {
-    mundo.campamento.descubierto = true;
-    avisar('Encontraste el refugio de los que adoran al chamuco. ¡Tienen lanzas!');
+  for (const s of mundo.sitios) if (!s.descubierto && distancia(j, s) < s.r + 260) {
+    s.descubierto = true;
+    avisar(s.tipo === 'refugio' ? '¡El refugio de los que adoran al chamuco! Tienen lanzas.'
+      : s.tipo === 'pantano' ? 'Pantano de Vargas, Paipa. El monumento se hundió, y dos guardianes cuidan un cofre.'
+      : s.tipo === 'mina' ? 'Encontraste la mina: aquí hay carbón para la fogata.'
+      : `Encontraste ${ESTRUCTURAS[s.tipo].nombre}. ¡Busca el cofre!`);
   }
 }
 
@@ -147,13 +161,25 @@ function usarMano() {
   if (j.espera > 0 || j.enBano > 0) return;
   if (o && OBJETOS[o.id].tipo === 'comida') { comer(j.elegido); j.espera = .5; return; }
 
+  if (o && OBJETOS[o.id].tipo === 'curar') {
+    if (j.vida > 99) { j.espera = .5; return avisar('Tu vida ya está completa.'); }
+    j.vida = Math.min(100, j.vida + OBJETOS[o.id].vida); j.maleta[j.elegido] = null; j.espera = .5;
+    sonar('alivio'); return avisar(`Usaste ${o.id === 'vendaje' ? 'un vendaje: +10% de vida' : 'el kit médico: vida completa'}.`);
+  }
+  if (o && OBJETOS[o.id].tipo === 'poner') { // torreta y barreras
+    j.espera = .5;
+    if (ponerDefensa(o.id) && --o.balas <= 0) j.maleta[j.elegido] = null;
+    return;
+  }
+
   if (arma.tipo === 'lejos') {
     if (o.recargando > 0) return;
     if (o.balas <= 0) { o.recargando = arma.recarga; return; }
     o.balas--; j.espera = arma.espera; j.golpe = .12;
     if (o.balas === 0) { o.recargando = arma.recarga; }
     mundo.disparos.push({
-      x: j.x + Math.cos(j.mira) * 26, y: j.y - 26 + Math.sin(j.mira) * 26, ang: j.mira,
+      x: j.x + Math.cos(j.mira) * 26, y: j.y + Math.sin(j.mira) * 26, ang: j.mira,
+      alto: alturaEn(j.x, j.y) + 1.05, // metros sobre el nivel cero
       v: arma.velocidad, dano: arma.dano, vida: .75, id: o.id,
     });
     sonar(o.id === 'canonLaser' ? 'laser' : o.id === 'shuriken' ? 'aire' : 'disparo');
@@ -170,18 +196,46 @@ function usarMano() {
   if (chamuco.visible && alFrente(chamuco, 14)) { provocarChamuco(); dio = true; }
   if (dio) return;
 
-  const arbol = mundo.arboles.find(a => alFrente(a, 12));
+  const arbol = arbolesCerca(j).filter(a => alFrente(a, 16)).sort((a, b) => distancia(a, j) - distancia(b, j))[0];
   if (arbol) golpearArbol(arbol, arma.tala || 1);
 }
 
+// Talar: cada golpe cuenta, y al llegar a golpesPorArbol el árbol cae
 function golpearArbol(a, fuerza) {
+  if (a.caido) return;
   a.temblor = .3; a.golpes += fuerza;
-  sonar('madera'); particulas(a.x, a.y - 40, '#6d8a4a', 4);
-  if (a.golpes >= 3) {
-    a.golpes = 0;
-    if (a.ramas > 0) { a.ramas--; soltar('rama', a.x + azar(-30, 30), a.y + azar(20, 34)); }
-    else avisar('Este árbol ya no tiene ramas sueltas. Prueba otro.');
-  }
+  sonar('madera'); particulas(a.x, a.y, 1.1, '#a5865c', 6);
+  if (a.golpes >= CONFIG.golpesPorArbol) {
+    talarArbol(a); sumarPuntos('arbol');
+    for (let i = 0; i < CONFIG.maderaPorArbol; i++) soltar('madera', a.x + azar(-45, 45), a.y + azar(-45, 45));
+    for (let i = 0; i < 2; i++) soltar('rama', a.x + azar(-50, 50), a.y + azar(-50, 50));
+    for (let i = 0; i < a.frutas; i++) soltar(a.fruta, a.x + azar(-50, 50), a.y + azar(-50, 50));
+    sonar('caida');
+  } else avisar(`Talando: ${a.golpes} de ${CONFIG.golpesPorArbol}`);
+}
+
+// ---- La fogata y sus 5 niveles ----
+const FUEGO_MAXIMO = CONFIG.nivelesFogata[CONFIG.nivelesFogata.length - 1];
+const cabeEn = f => f.fuego < FUEGO_MAXIMO - 5;
+function nivelFogata(f) { // busca el primer nivel donde quepa el fuego que tiene
+  return f.fuego <= 0 ? 0 : CONFIG.nivelesFogata.findIndex(maximo => f.fuego <= maximo) + 1;
+}
+function alimentarFogata(f, con) {
+  const j = jugador, antes = nivelFogata(f);
+  if (!j[con]) return;
+  j[con]--;
+  if (con === 'carbon') f.carbon += CONFIG.segundosPorCarbon;
+  else f.fuego = Math.min(FUEGO_MAXIMO, f.fuego + (con === 'madera' ? CONFIG.segundosPorMadera : CONFIG.segundosPorRama));
+  sonar('asar'); particulas(f.x, f.y, .5, '#ffb14a', 14);
+  const nivel = nivelFogata(f);
+  if (con === 'carbon') avisar('Con carbón la fogata se apaga más despacio.');
+  else if (nivel > antes) { sonar('moneda'); avisar(nivel === 5 ? '¡Fogata nivel 5, el máximo! Dura unos 5 minutos.' : `¡La fogata subió al nivel ${nivel}!`); }
+}
+function echarCarbon() { // tecla T
+  const f = mundo.fogatas.find(f => distancia(f, jugador) < 74 && f.fuego > 0);
+  if (!f || jugador.dentro) return;
+  if (!jugador.carbon) return avisar('No tienes carbón. Hay una mina en el bosque.');
+  alimentarFogata(f, 'carbon');
 }
 
 function recargar(dt) {
@@ -199,12 +253,12 @@ function moverDisparos(dt) {
     // Avanza en pasos cortos para que una bala rápida no atraviese a nadie
     for (let i = 0; i < 4 && d.vida > 0; i++) {
       d.x += Math.cos(d.ang) * d.v * dt / 4; d.y += Math.sin(d.ang) * d.v * dt / 4;
-      const pies = { x: d.x, y: d.y + 22 };
+      const pies = d;
       const c = mundo.criaturas.find(c => distancia(c, pies) < 26);
-      if (c) { herirCriatura(c, d.dano, d.ang); d.vida = 0; }
+      if (c) { herirCriatura(c, d.dano, d.ang, OBJETOS[d.id].fuego); d.vida = 0; }
       else if (chamuco.visible && distancia(chamuco, pies) < 34) { provocarChamuco(); d.vida = 0; }
-      else if (mundo.arboles.some(a => Math.abs(a.x - pies.x) < 12 && Math.abs(a.y - pies.y) < 12)) {
-        d.vida = 0; particulas(d.x, d.y, '#8a6a48', 4);
+      else if (arbolesCerca(d).some(a => distancia(a, d) < a.r) || paredEn(d)) {
+        d.vida = 0; particulas(d.x, d.y, 1, '#8a6a48', 5);
       }
     }
   }
@@ -223,30 +277,43 @@ function buscarAccion() {
   if (suelto) return { texto: 'Recoger ' + nombreDe(suelto.id), hacer: () => recoger(suelto) };
 
   const planta = cerca(mundo.plantas.filter(p => p.llena), 46);
-  if (planta) return { texto: 'Recoger ' + nombreDe(planta.tipo), hacer: () => { if (guardarEnMaleta(planta.tipo)) { planta.llena = false; sonar('recoger'); } } };
+  if (planta) return { texto: 'Recoger ' + nombreDe(planta.tipo), hacer: () => { if (guardarEnMaleta(planta.tipo)) { planta.llena = false; mundo.cambio = true; sonar('recoger'); } } };
 
   const cofre = cerca(mundo.cofres.filter(c => !c.abierto), 62);
   if (cofre) return { texto: 'Saquear el cofre', hacer: () => abrirCofre(cofre) };
+
+  const veta = cerca(mundo.vetas.filter(v => v.carbon > 0), 72);
+  if (veta) return { texto: 'Picar carbón', hacer: () => {
+    if (j.espera > 0) return;
+    veta.carbon--; j.carbon++; j.espera = .4; j.golpe = .22; mundo.cambio = true;
+    if (Math.random() < CONFIG.suerteDiamanteMina) ganarDiamantes(1);
+    sonar('piedra'); particulas(veta.x, veta.y, .8, '#33353a', 9);
+  } };
 
   const f = cerca(mundo.fogatas, 74);
   if (f) {
     const cruda = j.maleta.findIndex(o => o && o.id === 'carneCruda');
     if (f.fuego > 0 && cruda >= 0) return { texto: 'Asar la carne', hacer: () => { j.maleta[cruda] = crearObjeto('carneAsada'); sonar('asar'); } };
-    if (f.fuego < CONFIG.fuegoMaximo - 3) return {
-      texto: f.fuego > 0 ? 'Echar una rama al fuego' : 'Volver a prender la fogata (1 rama)',
-      hacer: () => {
-        if (j.ramas < 1) return avisar('No tienes ramas.');
-        j.ramas--; f.fuego = Math.min(CONFIG.fuegoMaximo, f.fuego + CONFIG.segundosPorRama);
-        sonar('asar'); particulas(f.x, f.y - 10, '#ffb14a', 8);
-      },
+    if (cabeEn(f) && (j.madera || j.ramas)) return {
+      texto: (f.fuego > 0 ? 'Echar ' : 'Volver a prender con ') + (j.madera ? 'madera' : 'una rama') + (j.carbon && f.fuego > 0 ? '   ·   T  Echar carbón' : ''),
+      hacer: () => alimentarFogata(f, j.madera ? 'madera' : 'ramas'),
     };
+    if (f.fuego <= 0) return { texto: 'Necesitas ramas o madera', hacer: () => avisar('No tienes ramas ni madera.') };
+    if (j.carbon) return { texto: 'Echar carbón', hacer: () => alimentarFogata(f, 'carbon') };
   }
 
-  const casa = mundo.casa;
-  if (casa && distancia(casa, j) < 78 + casa.nivel * 16) return { texto: 'Entrar a tu ' + CONFIG.casas[casa.nivel].nombre.toLowerCase(), hacer: entrarACasa };
+  const d = cerca(mundo.defensas, 62);
+  if (d) return { texto: 'Recoger ' + nombreDe(d.tipo), hacer: () => {
+    const ya = j.maleta.find(o => o && o.id === d.tipo); // si ya lleva barreras, las suma
+    if (ya) ya.balas++; else if (!guardarEnMaleta(d.tipo, 1)) return;
+    mundo.defensas.splice(mundo.defensas.indexOf(d), 1); sonar('recoger');
+  } };
 
-  const arbol = cerca(mundo.arboles.filter(a => a.frutas > 0), 56);
-  if (arbol) return { texto: 'Coger ' + nombreDe(arbol.fruta), hacer: () => { if (guardarEnMaleta(arbol.fruta)) { arbol.frutas--; arbol.temblor = .2; sonar('recoger'); } } };
+  const casa = mundo.casa;
+  if (casa && distancia(casa, j) < 100 + casa.nivel * 34) return { texto: 'Entrar a tu ' + CONFIG.casas[casa.nivel].nombre.toLowerCase(), hacer: entrarACasa };
+
+  const arbol = cerca(arbolesCerca(j).filter(a => a.frutas > 0), 60);
+  if (arbol) return { texto: 'Coger ' + nombreDe(arbol.fruta), hacer: () => { if (guardarEnMaleta(arbol.fruta)) { arbol.frutas--; mundo.cambio = true; sonar('recoger'); } } };
 
   if (enAgua(j, 34)) return { texto: 'Beber agua', hacer: () => {
     if (j.sed > 97) return avisar('Ya no tienes sed.');
@@ -256,57 +323,77 @@ function buscarAccion() {
 }
 
 function nombreDe(id) {
-  if (id === 'rama') return 'rama';
+  if (id === 'rama' || id === 'madera') return id;
+  if (id === 'carbon') return 'carbón';
   if (id === 'armadura') return 'armadura';
   return OBJETOS[id].nombre.toLowerCase();
 }
 
 function recoger(o) {
   if (o.id === 'rama') jugador.ramas++;
+  else if (o.id === 'madera') jugador.madera++;
+  else if (o.id === 'carbon') jugador.carbon += 2;
   else if (o.id === 'armadura') { jugador.armadura = true; avisar('Te pusiste la armadura: los golpes duelen menos.'); }
   else if (!guardarEnMaleta(o.id, o.balas)) return;
-  mundo.suelo.splice(mundo.suelo.indexOf(o), 1);
+  mundo.suelo.splice(mundo.suelo.indexOf(o), 1); mundo.cambio = true;
   sonar('recoger');
 }
 
 function soltarDeLaMano() { // tecla G
   const o = objetoEnMano();
   if (!o || jugador.dentro) return;
-  soltar(o.id, jugador.x + jugador.lado * 26, jugador.y + 8, o.balas);
+  soltar(o.id, jugador.x + Math.cos(jugador.mira) * 34, jugador.y + Math.sin(jugador.mira) * 34, o.balas);
   jugador.maleta[jugador.elegido] = null;
 }
 
 function abrirCofre(c) {
-  c.abierto = true; sonar('cofre');
-  c.contenido.forEach((id, i) => soltar(id, c.x - 34 + i * 34, c.y + 34));
+  c.abierto = true; sonar('cofre'); sumarPuntos('cofre');
+  if (c.diamantes) ganarDiamantes(c.diamantes);
+  c.contenido.forEach((id, i) => soltar(id, c.x + (i - (c.contenido.length - 1) / 2) * 30, c.y + 38));
+}
+
+function ganarDiamantes(n) { // se guardan de una vez, aunque pierdas la partida
+  progreso.diamantes += n; guardarProgreso(); sonar('moneda');
+  avisar(`¡Encontraste ${n === 1 ? 'un diamante' : n + ' diamantes'}! Úsalo en Extras.`);
 }
 
 function irAlBano() { // tecla B
   const j = jugador;
   if (j.dentro || j.enBano > 0) return;
   if (j.bano < 15) return avisar('Todavía no tienes ganas.');
-  if (!mundo.arboles.some(a => distancia(a, j) < 70)) return avisar('Aquí no: busca un árbol para taparte.');
+  if (!arbolesCerca(j).some(a => distancia(a, j) < 80)) return avisar('Aquí no: busca un árbol para taparte.');
   j.enBano = 2.5;
 }
 
 // ---- Construir ----
 function lugarParaConstruir(radio) {
   const j = jugador;
-  const p = { x: j.x + j.lado * (radio + 26), y: j.y };
-  if (!lugarLibre(p, radio) || distancia(p, mundo.avion) < 110 + radio) return null;
-  if (mundo.arboles.some(a => distancia(a, p) < radio + 10)) return null;
+  const p = { x: j.x + Math.cos(j.mira) * (radio + 40), y: j.y + Math.sin(j.mira) * (radio + 40) };
+  if (enAgua(p, radio) || paredEn(p) || Math.hypot((p.x - mundo.avion.x) / 200, (p.y - mundo.avion.y) / 70) < 1) return null;
+  if (arbolesCerca(p).some(a => distancia(a, p) < radio + 10)) return null;
   if (mundo.fogatas.some(f => distancia(f, p) < radio + 30)) return null;
   if (mundo.casa && distancia(mundo.casa, p) < radio + 80) return null;
+  if (mundo.columnas.some(c => distancia(c, p) < c.r + radio) || mundo.cofres.some(c => distancia(c, p) < radio + 30) || mundo.defensas.some(d => distancia(d, p) < radio + 34)) return null;
   return p;
+}
+
+// Ramas y madera juntas: un tronco cuenta como 4 ramas
+const material = () => jugador.ramas + jugador.madera * CONFIG.ramasPorMadera;
+function gastarMaterial(costo) {
+  const ramas = Math.min(jugador.ramas, costo); // primero gasta las ramas
+  jugador.ramas -= ramas;
+  const troncos = Math.ceil((costo - ramas) / CONFIG.ramasPorMadera);
+  jugador.madera -= troncos;
+  jugador.ramas += troncos * CONFIG.ramasPorMadera - (costo - ramas); // y devuelve lo que sobre
 }
 
 function construirFogata() {
   const costo = CONFIG.ramasFogata;
-  if (jugador.ramas < costo) return avisar(`Te faltan ${costo - jugador.ramas} ramas.`);
+  if (material() < costo) return avisar(`Te faltan ${costo - material()} ramas.`);
   const p = lugarParaConstruir(16);
   if (!p) return avisar('Aquí no hay espacio. Busca un claro.');
-  jugador.ramas -= costo;
-  mundo.fogatas.push({ x: p.x, y: p.y, fuego: 35 });
+  gastarMaterial(costo);
+  mundo.fogatas.push({ x: p.x, y: p.y, fuego: 40, carbon: 0 });
   sonar('asar'); avisar('La prendiste con tu encendedor. Al chamuco no le gusta la luz.');
 }
 
@@ -314,27 +401,27 @@ function construirCasa() { // la primera vez hace la choza; después la agranda
   const nivel = mundo.casa ? mundo.casa.nivel + 1 : 0;
   const datos = CONFIG.casas[nivel];
   if (!datos) return;
-  if (jugador.ramas < datos.ramas) return avisar(`Te faltan ${datos.ramas - jugador.ramas} ramas.`);
+  if (material() < datos.ramas) return avisar(`Te faltan ${datos.ramas - material()} ramas. Cada tronco vale por ${CONFIG.ramasPorMadera}.`);
   if (!mundo.casa) {
     const p = lugarParaConstruir(50);
     if (!p) return avisar('Aquí no cabe. Busca un claro sin árboles.');
     mundo.casa = { x: p.x, y: p.y, nivel: 0, guardado: [], puerta: 0 };
   }
-  jugador.ramas -= datos.ramas;
+  gastarMaterial(datos.ramas);
   const casa = mundo.casa;
   casa.nivel = nivel; casa.puerta = datos.resistencia;
   while (casa.guardado.length < datos.espacios) casa.guardado.push(null);
-  sonar('madera'); particulas(casa.x, casa.y - 30, '#a5865c', 24, 160);
+  sonar('madera'); particulas(casa.x, casa.y, 1.5, '#a5865c', 30, 160);
   avisar(`¡${datos.nombre} lista! Entra con E.`);
 }
 
 function entrarACasa() {
   jugador.dentro = true; jugador.linterna = false; jugador.andando = false;
-  sonar('madera'); mostrarCasa();
+  sonar('madera'); mostrarCasa(); soltarMouse();
 }
 function salirDeCasa() {
   const c = mundo.casa;
-  jugador.dentro = false; jugador.durmiendo = false;
-  jugador.x = c.x; jugador.y = c.y + 48 + c.nivel * 14;
+  jugador.dentro = false; jugador.durmiendo = false; if (juego.estado === 'jugando') atraparMouse();
+  jugador.x = c.x; jugador.y = c.y + 74 + c.nivel * 30;
   sonar('madera'); mostrarCasa();
 }

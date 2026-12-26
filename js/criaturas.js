@@ -4,14 +4,15 @@
 // =====================================================================
 
 function crearCriatura(tipo, x, y) {
-  return { tipo, x, y, casaX: x, casaY: y, vida: CRIATURAS[tipo].vida, lado: 1, paso: azar(0, 6), andando: false,
+  return { tipo, x, y, casaX: x, casaY: y, vida: CRIATURAS[tipo].vida, paso: azar(0, 6), andando: false,
     ang: azar(0, 6.28), reloj: azar(0, 3), preparando: 0, descanso: 0, dolor: 0, asustada: 0 };
 }
 
+// Solo pelean con el jugador; cada guardián vuelve a su puesto si se aleja
 function actualizarCriaturas(dt) {
   for (const c of mundo.criaturas) {
     const d = CRIATURAS[c.tipo], dist = distancia(c, jugador);
-    if (dist > 1100) continue; // las que están muy lejos descansan: ahorra trabajo al PC
+    if (dist > 1500) continue; // las que están muy lejos descansan: ahorra trabajo al PC
     c.dolor -= dt; c.descanso -= dt; c.asustada -= dt; c.reloj -= dt;
     const haciaJugador = Math.atan2(jugador.y - c.y, jugador.x - c.x);
     let v = 0;
@@ -31,7 +32,8 @@ function actualizarCriaturas(dt) {
       const casaLejos = c.tipo === 'sectario' && Math.hypot(c.x - c.casaX, c.y - c.casaY) > 520;
       // Los animales le temen al fuego; los guardianes no
       const temeFuego = c.tipo !== 'sectario' && fuegoCercano(jugador);
-      const loVe = dist < d.vision * (c.asustada > 0 ? 2 : 1) && !jugador.dentro && !temeFuego && !casaLejos;
+      const vision = c.tipo === 'mamut' ? (c.asustada > 0 ? 500 : 0) : d.vision * (c.asustada > 0 ? 2 : 1);
+      const loVe = dist < vision && !jugador.dentro && !temeFuego && !casaLejos;
       if (loVe) {
         c.ang = haciaJugador; v = d.velocidad;
         if (dist < d.alcance) { v = 0; if (c.descanso <= 0) c.preparando = .45; }
@@ -42,9 +44,8 @@ function actualizarCriaturas(dt) {
     c.andando = v > 0;
     if (v > 0) {
       c.x += Math.cos(c.ang) * v * dt; c.y += Math.sin(c.ang) * v * dt; c.paso += dt * v / 14;
-      if (Math.abs(Math.cos(c.ang)) > .2) c.lado = Math.cos(c.ang) < 0 ? -1 : 1;
-    } else if (c.preparando > 0) c.lado = Math.cos(haciaJugador) < 0 ? -1 : 1;
-    chocar(c, 12);
+    } else if (c.preparando > 0) c.ang = haciaJugador;
+    chocar(c, c.tipo === 'mamut' ? 40 : 12);
   }
 }
 
@@ -57,15 +58,16 @@ function pasear(c, d) { // camina un rato, para un rato
   return c.quieta ? 0 : d.velocidad * .3;
 }
 
-function herirCriatura(c, dano, ang) {
+function herirCriatura(c, dano, ang, conFuego = false) {
   const d = CRIATURAS[c.tipo];
   c.vida -= dano; c.dolor = .2; c.asustada = 4; c.preparando = 0;
   c.x += Math.cos(ang) * 14; c.y += Math.sin(ang) * 14;
-  sonar('golpe'); particulas(c.x, c.y - 20, '#e8dcc0', 6);
+  sonar('golpe'); particulas(c.x, c.y, .8, '#e8dcc0', 6);
   if (c.vida > 0) return;
+  sumarPuntos('criatura');
   // Sin sangre: desaparece en una nube de humo
-  particulas(c.x, c.y - 18, '#cfd3cc', 22, 140);
+  particulas(c.x, c.y, .6, '#cfd3cc', 26, 140);
   mundo.criaturas.splice(mundo.criaturas.indexOf(c), 1);
-  for (let i = 0; i < d.carne; i++) soltar('carneCruda', c.x + azar(-22, 22), c.y + azar(-8, 12));
+  for (let i = 0; i < d.carne; i++) soltar(conFuego ? 'carneAsada' : 'carneCruda', c.x + azar(-22, 22), c.y + azar(-8, 12));
   if (c.tipo === 'sectario' && Math.random() < .4) soltar('lanza', c.x, c.y);
 }

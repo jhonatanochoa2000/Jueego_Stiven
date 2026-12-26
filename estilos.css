@@ -26,6 +26,12 @@ button:disabled { opacity: .5; cursor: default; }
 .fila { display: flex; gap: 12px; flex-wrap: wrap; }
 kbd { display: inline-block; font: 700 14px/1 Andika, sans-serif; background: var(--hueso); color: var(--noche); border-radius: 4px; padding: 5px 8px; margin-right: 3px; }
 
+/* --- Efectos sobre la imagen 3D --- */
+.efecto { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
+#peligro { background: radial-gradient(transparent 45%, #7a0c0ccc); } #negro { background: #02060a; }
+#garras path { fill: #f3efe2; stroke: #3a1012; stroke-width: .5; }
+#mira { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border: 2px solid #fffc; border-radius: 50%; pointer-events: none; box-shadow: 0 0 3px #000; }
+
 /* --- Inicio --- */
 .pantalla { position: fixed; z-index: 3; }
 #menu { left: clamp(48px, 8vw, 130px); top: 50%; transform: translateY(-50%); width: min(470px, 80vw); display: grid; gap: 20px; }
@@ -40,10 +46,12 @@ kbd { display: inline-block; font: 700 14px/1 Andika, sans-serif; background: va
 /* --- Paneles --- */
 .panel, #interior { background: var(--noche); border: 2px solid var(--hueso); border-radius: 6px; padding: 26px 30px; }
 .panel { left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: min(900px, 94vw); max-height: 94vh; overflow: auto; display: grid; gap: 16px; justify-items: start; }
-#listaClases { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-#listaClases article { background: var(--bosque); border-radius: 4px; padding: 12px; display: grid; gap: 8px; grid-template-rows: auto auto 1fr auto; }
+#clases, #extras { width: 900px; }
+#listaClases, #listaExtras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+#listaClases article, #listaExtras article { background: var(--bosque); border-radius: 4px; padding: 12px; display: grid; gap: 8px; grid-template-rows: auto auto 1fr auto; }
+#listaExtras article { grid-template-rows: auto 1fr auto; }
 #listaClases .usando { outline: 3px solid var(--hilo); }
-#listaClases canvas { width: 110px; justify-self: center; } #listaClases p { font-size: 15px; } #listaClases button { font-size: 15px; padding: 8px; }
+#listaClases canvas { width: 130px; justify-self: center; } :is(#listaClases, #listaExtras) p { font-size: 15px; } :is(#listaClases, #listaExtras) button { font-size: 15px; padding: 8px; }
 .teclas { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 28px; }
 #ayuda > p { max-width: 62ch; }
 .opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -53,7 +61,7 @@ kbd { display: inline-block; font: 700 14px/1 Andika, sans-serif; background: va
 /* --- Final --- */
 #fin { inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; background: #0b1413d9; padding: 24px; }
 #fin h2 { font-size: clamp(44px, 7vw, 84px); }
-#fin.atrapado { background: linear-gradient(transparent 45%, #0a0304 82%); place-content: end center; }
+#fin.atrapado { background: linear-gradient(transparent 55%, #0a0304e6 88%); text-shadow: 0 2px 8px #000; place-content: end center; }
 
 /* --- Mientras juegas --- */
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000; }
@@ -65,11 +73,12 @@ kbd { display: inline-block; font: 700 14px/1 Andika, sans-serif; background: va
 .medidor div.alerta { border-color: #ffd27a; animation: latir .7s infinite alternate; }
 @keyframes latir { to { opacity: .45; } }
 #centro { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; width: min(440px, 40vw); }
-#reloj { font: 400 30px/1 "Londrina Solid", sans-serif; display: block; } #falta { font-size: 14px; }
+#reloj { font: 400 30px/1 "Londrina Solid", sans-serif; display: block; } #falta, #puntos { font-size: 14px; } #puntaje { font: 400 30px/1 "Londrina Solid", sans-serif; }
 #objetivo { margin-top: 6px; background: #0b1413b8; border-radius: 4px; padding: 5px 12px; font-size: 15px; }
 #esquina { position: absolute; right: 18px; top: 16px; text-align: right; font-size: 14px; }
+#esquina p { background: #0b1413b8; border-radius: 4px; padding: 3px 8px; margin: 0 0 4px auto; width: max-content; }
 #mapa { width: 130px; height: 130px; border: 2px solid var(--hueso); border-radius: 4px; display: block; margin: 0 0 6px auto; }
-#ramas { font: 400 26px/1 "Londrina Solid", sans-serif; }
+#ramas, #madera, #carbon { margin-left: 6px; font: 400 26px/1 "Londrina Solid", sans-serif; }
 #aviso { position: absolute; left: 50%; bottom: 188px; transform: translateX(-50%); background: var(--hueso); color: var(--noche); text-shadow: none; font-weight: 700; padding: 8px 16px; border-radius: 4px; opacity: 0; transition: opacity .25s; max-width: 80vw; }
 #aviso.ver { opacity: 1; }
 #accion { position: absolute; left: 50%; bottom: 138px; transform: translateX(-50%); font-weight: 700; font-size: 18px; white-space: nowrap; }
@@ -83,6 +92,6 @@ kbd { display: inline-block; font: 700 14px/1 Andika, sans-serif; background: va
 #interior { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); width: 390px; max-height: 96vh; overflow: auto; padding: 20px; display: grid; gap: 10px; z-index: 2; }
 #dibujoInterior { width: 100%; border-radius: 4px; } #interior .nota { font-size: 14px; } #interior h2 { font-size: 34px; }
 
-@media (max-width: 860px) { #listaClases { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 860px) { #listaClases, #listaExtras { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 560px) { #menu { gap: 10px; } #menu h1 { font-size: 72px; } }
 @media (prefers-reduced-motion: reduce) { .medidor div.alerta { animation: none; } }

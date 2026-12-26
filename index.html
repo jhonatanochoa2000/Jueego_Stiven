@@ -3,13 +3,16 @@
 <head>
   <meta charset="utf-8">
   <title>El chamuco</title>
-  <meta name="claude:search" content="Juego de terror y supervivencia en 2D para PC, en español. El jugador se estrella en un bosque, recoge ramas y fruta, construye una choza y una fogata, y se protege con la linterna de un perro blanco que camina en dos patas. Bosque nocturno dibujado, con tienda de clases.">
+  <meta name="claude:search" content="Juego de terror y supervivencia en 3D para PC, en español. El jugador se estrella en un bosque, recoge ramas y fruta, construye una choza y una fogata, y se protege con la linterna de un perro blanco que camina en dos patas. Tercera persona, bosque de noche con fogata, mina de carbón, estructuras con cofres y tienda de clases.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
   <!-- El juego se dibuja aquí -->
   <canvas id="lienzo"></canvas>
+  <div id="peligro" class="efecto"></div><div id="negro" class="efecto"></div>
+  <svg id="garras" class="efecto" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M36 4Q31 30 20 55Q34 31 36 4ZM49 3Q44 30 32 57Q47 32 49 3ZM62 4Q57 31 45 57Q60 32 62 4ZM75 7Q70 31 59 54Q73 32 75 7Z"/></svg>
+  <i id="mira" hidden></i>
 
   <!-- Información que se ve mientras juegas -->
   <div id="hud" hidden>
@@ -21,12 +24,14 @@
       <div class="medidor bateria"><span>Linterna</span><div><i id="barraBateria"></i></div></div>
     </div>
     <div id="centro">
-      <strong id="reloj"></strong><span id="falta"></span>
+      <strong id="reloj"></strong><span id="falta"></span> · <span id="puntos"></span>
       <p id="objetivo"></p>
     </div>
     <div id="esquina">
       <canvas id="mapa" width="260" height="260"></canvas>
-      <p><b id="ramas">0</b> ramas · <kbd>C</kbd> construir</p>
+      <p><b id="ramas">0</b> ramas <b id="madera">0</b> madera <b id="carbon">0</b> carbón</p>
+      <p><kbd>C</kbd> construir</p>
+      <p id="fuego" hidden></p>
     </div>
     <p id="aviso" role="status"></p>
     <p id="accion" hidden><kbd>E</kbd> <span id="textoAccion"></span></p>
@@ -51,16 +56,25 @@
     <nav>
       <button id="botonJugar" class="principal">Jugar</button>
       <button id="botonClases">Clases</button>
+      <button id="botonExtras">Extras</button>
       <button id="botonAyuda">Cómo se juega</button>
       <button id="botonSonido"></button>
+      <button id="botonCalidad"></button>
     </nav>
-    <p class="datos"><b id="monedas">0</b> monedas · Clase: <b id="claseActual"></b></p>
+    <p class="datos"><b class="monedas"></b> monedas · <b class="diamantes"></b> diamantes · Clase: <b id="claseActual"></b><br>Tu récord: <b id="record"></b> puntos</p>
   </section>
 
   <section id="clases" class="pantalla panel" hidden>
     <h2>Clases</h2>
-    <p>Ganas 100 monedas cada vez que sobrevives todas las noches.</p>
+    <p>Tienes <b class="monedas"></b> monedas. Ganas 1 por cada noche y 10 más al sobrevivirlas todas.</p>
     <div id="listaClases"></div>
+    <button class="volver">Volver</button>
+  </section>
+
+  <section id="extras" class="pantalla panel" hidden>
+    <h2>Extras</h2>
+    <p>Tienes <b class="diamantes"></b> diamantes. Búscalos en la mina y en el cofre del fondo del refugio enemigo.</p>
+    <div id="listaExtras"></div>
     <button class="volver">Volver</button>
   </section>
 
@@ -68,13 +82,14 @@
     <h2>Cómo se juega</h2>
     <div class="teclas">
       <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Caminar</p><p><kbd>Shift</kbd> Correr (da sed)</p>
-      <p><kbd>Clic</kbd> Golpear, disparar o comer</p><p><kbd>E</kbd> Recoger, beber, entrar, asar</p>
+      <p><kbd>Mouse</kbd> Mirar alrededor</p><p><kbd>Clic</kbd> Golpear, talar, disparar o comer</p><p><kbd>E</kbd> Recoger, beber, entrar, asar</p>
       <p><kbd>F</kbd> Linterna</p><p><kbd>C</kbd> Construir</p>
       <p><kbd>B</kbd> Ir al baño, junto a un árbol</p><p><kbd>1</kbd> a <kbd>0</kbd> Elegir de la maleta</p>
-      <p><kbd>G</kbd> Soltar</p><p><kbd>R</kbd> Recargar</p>
+      <p><kbd>T</kbd> Echar carbón a la fogata</p><p><kbd>G</kbd> Soltar</p><p><kbd>R</kbd> Recargar</p>
       <p><kbd>P</kbd> Pausa</p><p><kbd>M</kbd> Sonido</p>
     </div>
     <p>Al chamuco no le gusta la luz: no entra donde alumbra la fogata y huye si lo alumbras con la linterna. Si le pegas, se enoja.</p>
+    <p>Un árbol cae con 15 golpes y da madera, que sube la fogata más rápido que las ramas. El carbón de la mina hace que se gaste más despacio.</p>
     <button class="volver">Volver</button>
   </section>
 
@@ -94,18 +109,24 @@
   </section>
 
   <section id="fin" class="pantalla" hidden>
-    <h2 id="tituloFin"></h2><p id="textoFin"></p>
+    <h2 id="tituloFin"></h2><p id="textoFin"></p><p id="puntaje"></p>
     <div class="fila"><button id="botonOtra" class="principal">Jugar otra vez</button><button class="volver">Inicio</button></div>
   </section>
 
   <!-- El orden importa: cada archivo usa cosas de los anteriores -->
+  <script src="lib/three.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/mundo.js"></script>
   <script src="js/dibujos.js"></script>
+  <script src="js/texturas.js"></script>
+  <script src="js/modelos.js"></script>
   <script src="js/jugador.js"></script>
   <script src="js/criaturas.js"></script>
   <script src="js/chamuco.js"></script>
+  <script src="js/defensas.js"></script>
+  <script src="js/perro.js"></script>
   <script src="js/interfaz.js"></script>
+  <script src="js/escena.js"></script>
   <script src="js/sonido.js"></script>
   <script src="js/juego.js"></script>
 </body>
