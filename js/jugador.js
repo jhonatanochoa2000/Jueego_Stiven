@@ -106,7 +106,7 @@ function actualizarJugador(dt) {
   for (const s of mundo.sitios) if (!s.descubierto && distancia(j, s) < s.r + 260) {
     s.descubierto = true;
     avisar(s.tipo === 'refugio' ? '¡El refugio de los que adoran al chamuco! Tienen lanzas.'
-      : s.tipo === 'pantano' ? 'Pantano de Vargas, Paipa, Boyacá. Aquí cargaron los 14 lanceros de Rondón el 25 de julio de 1819. El monumento se hundió, y dos guardianes cuidan su cofre.'
+      : s.tipo === 'pantano' ? 'Pantano de Vargas, Paipa. Aquí cargaron los 14 lanceros de Rondón en 1819. Dos guardianes cuidan el cofre.'
       : s.tipo === 'mina' ? 'Encontraste la mina: aquí hay carbón para la fogata.'
       : s.tipo === 'hospital' ? 'Encontraste el hospital abandonado. Hay vendajes y kits en los estantes.'
       : `Encontraste ${ESTRUCTURAS[s.tipo].nombre}. ¡Busca el cofre!`);

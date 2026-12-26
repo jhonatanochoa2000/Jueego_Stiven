@@ -22,11 +22,14 @@
     <div id="tactil">
       <div id="palanca"><i></i></div>
       <button data-hacer="pausa" id="botonPausa" aria-label="Pausa">II</button>
+      <!-- "Más" cambia los botones por los del segundo grupo, en los mismos lugares -->
       <div id="botones">
-        <button data-hacer="mas">Más</button><button data-hacer="construir">Construir</button><button data-hacer="luz">Luz</button>
-        <button data-hacer="apuntar">Apuntar</button><button data-hacer="saltar">Saltar</button><button data-hacer="usar" id="botonUsar">Usar</button>
+        <button data-hacer="mas" class="grupo1">Más</button><button data-hacer="construir" class="grupo1">Construir</button><button data-hacer="luz" class="grupo1">Luz</button>
+        <button data-hacer="apuntar" class="grupo1">Apuntar</button><button data-hacer="saltar" class="grupo1">Saltar</button>
+        <button data-hacer="mas" class="grupo2">Volver</button><button data-hacer="bano" class="grupo2">Baño</button><button data-hacer="soltar" class="grupo2">Soltar</button>
+        <button data-hacer="recargar" class="grupo2">Recargar</button><button data-hacer="carbon" class="grupo2">Carbón</button>
+        <button data-hacer="usar" id="botonUsar">Usar</button>
       </div>
-      <div id="masBotones" hidden><button data-hacer="bano">Baño</button><button data-hacer="soltar">Soltar</button><button data-hacer="recargar">Recargar</button><button data-hacer="carbon">Echar carbón</button></div>
       <button data-hacer="accion" id="botonAccion" hidden></button>
     </div>
     <div id="estado">
