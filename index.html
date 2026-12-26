@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>El chamuco</title>
+  <meta name="claude:search" content="Juego de terror y supervivencia en 2D para PC, en español. El jugador se estrella en un bosque, recoge ramas y fruta, construye una choza y una fogata, y se protege con la linterna de un perro blanco que camina en dos patas. Bosque nocturno dibujado, con tienda de clases.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <!-- El juego se dibuja aquí -->
+  <canvas id="lienzo"></canvas>
+
+  <!-- Información que se ve mientras juegas -->
+  <div id="hud" hidden>
+    <div id="estado">
+      <div class="medidor vida"><span>Vida</span><div><i id="barraVida"></i></div></div>
+      <div class="medidor hambre"><span>Comida</span><div><i id="barraHambre"></i></div></div>
+      <div class="medidor sed"><span>Agua</span><div><i id="barraSed"></i></div></div>
+      <div class="medidor bano"><span>Baño</span><div><i id="barraBano"></i></div></div>
+      <div class="medidor bateria"><span>Linterna</span><div><i id="barraBateria"></i></div></div>
+    </div>
+    <div id="centro">
+      <strong id="reloj"></strong><span id="falta"></span>
+      <p id="objetivo"></p>
+    </div>
+    <div id="esquina">
+      <canvas id="mapa" width="260" height="260"></canvas>
+      <p><b id="ramas">0</b> ramas · <kbd>C</kbd> construir</p>
+    </div>
+    <p id="aviso" role="status"></p>
+    <p id="accion" hidden><kbd>E</kbd> <span id="textoAccion"></span></p>
+    <div id="abajo"><p id="enMano"></p><div id="maleta"></div></div>
+  </div>
+
+  <!-- Dentro de la choza -->
+  <section id="interior" hidden>
+    <h2 id="nombreInterior"></h2>
+    <canvas id="dibujoInterior" width="680" height="260"></canvas>
+    <p id="puerta"></p>
+    <h3>Guardado en casa</h3><div id="guardado" class="espacios"></div>
+    <h3>En tu maleta</h3><div id="maletaCasa" class="espacios"></div>
+    <p class="nota">Haz clic en una cosa para pasarla de un lado al otro.</p>
+    <div class="fila"><button id="botonDormir"></button><button id="botonSalir">Salir (E)</button></div>
+  </section>
+
+  <!-- Pantalla de inicio -->
+  <section id="menu" class="pantalla">
+    <h1><span>El</span> chamuco</h1>
+    <p>Sobrevive en el bosque. No dejes que se apague la luz.</p>
+    <nav>
+      <button id="botonJugar" class="principal">Jugar</button>
+      <button id="botonClases">Clases</button>
+      <button id="botonAyuda">Cómo se juega</button>
+      <button id="botonSonido"></button>
+    </nav>
+    <p class="datos"><b id="monedas">0</b> monedas · Clase: <b id="claseActual"></b></p>
+  </section>
+
+  <section id="clases" class="pantalla panel" hidden>
+    <h2>Clases</h2>
+    <p>Ganas 100 monedas cada vez que sobrevives todas las noches.</p>
+    <div id="listaClases"></div>
+    <button class="volver">Volver</button>
+  </section>
+
+  <section id="ayuda" class="pantalla panel" hidden>
+    <h2>Cómo se juega</h2>
+    <div class="teclas">
+      <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Caminar</p><p><kbd>Shift</kbd> Correr (da sed)</p>
+      <p><kbd>Clic</kbd> Golpear, disparar o comer</p><p><kbd>E</kbd> Recoger, beber, entrar, asar</p>
+      <p><kbd>F</kbd> Linterna</p><p><kbd>C</kbd> Construir</p>
+      <p><kbd>B</kbd> Ir al baño, junto a un árbol</p><p><kbd>1</kbd> a <kbd>0</kbd> Elegir de la maleta</p>
+      <p><kbd>G</kbd> Soltar</p><p><kbd>R</kbd> Recargar</p>
+      <p><kbd>P</kbd> Pausa</p><p><kbd>M</kbd> Sonido</p>
+    </div>
+    <p>Al chamuco no le gusta la luz: no entra donde alumbra la fogata y huye si lo alumbras con la linterna. Si le pegas, se enoja.</p>
+    <button class="volver">Volver</button>
+  </section>
+
+  <section id="construir" class="pantalla panel" hidden>
+    <h2>Construir</h2>
+    <p>Tienes <b id="ramasConstruir"></b> ramas. Se construye a tu lado.</p>
+    <div class="opciones">
+      <button id="botonFogata"><b>Fogata</b><span id="costoFogata"></span></button>
+      <button id="botonCasa"><b id="nombreCasa"></b><span id="costoCasa"></span></button>
+    </div>
+    <button id="cerrarConstruir">Cerrar (C)</button>
+  </section>
+
+  <section id="pausa" class="pantalla panel" hidden>
+    <h2>Pausa</h2>
+    <div class="fila"><button id="botonSeguir" class="principal">Seguir</button><button class="volver">Salir al inicio</button></div>
+  </section>
+
+  <section id="fin" class="pantalla" hidden>
+    <h2 id="tituloFin"></h2><p id="textoFin"></p>
+    <div class="fila"><button id="botonOtra" class="principal">Jugar otra vez</button><button class="volver">Inicio</button></div>
+  </section>
+
+  <!-- El orden importa: cada archivo usa cosas de los anteriores -->
+  <script src="js/config.js"></script>
+  <script src="js/mundo.js"></script>
+  <script src="js/dibujos.js"></script>
+  <script src="js/jugador.js"></script>
+  <script src="js/criaturas.js"></script>
+  <script src="js/chamuco.js"></script>
+  <script src="js/interfaz.js"></script>
+  <script src="js/sonido.js"></script>
+  <script src="js/juego.js"></script>
+</body>
+</html>
