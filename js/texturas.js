@@ -115,6 +115,7 @@ function crearTexturas() {
   });
   TEX.brillo = textura(64, 64, (g, w) => { const d = g.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(.25, 'rgba(255,255,255,.45)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, w, w); });
   // Relieve del agua: colores que le dicen a la luz hacia dónde "mira" cada ola
+  TEX.aviso = textura(64, 64, g => { g.font = '900 50px Londrina Solid, Impact, sans-serif'; g.textAlign = 'center'; g.lineWidth = 9; g.strokeStyle = '#1a1712'; g.strokeText('!', 32, 50); g.fillStyle = '#ffcf3a'; g.fillText('!', 32, 50); });
   TEX.olas = textura(256, 256, (g, w, h) => {
     const im = g.createImageData(w, h), k = 6.283 / w, alto = (x, y) => Math.sin((x * 3 + y * 2) * k) + Math.sin((x * 5 - y * 4) * k) * .6;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; im.data[i] = 128 + (alto(x + 1, y) - alto(x - 1, y)) * 110; im.data[i + 1] = 128 + (alto(x, y + 1) - alto(x, y - 1)) * 110; im.data[i + 2] = 255; im.data[i + 3] = 255; }

@@ -150,8 +150,9 @@ function crearProtagonista(clase) {
 }
 
 // =====================  GUARDIÁN DE LAS PIELES  ======================
-function crearSectario() {
-  const piel = mate('#5c4a3d'), cuero = mate('#a5825f', { map: TEX.pelo }), oso = mate('#96694a', { map: TEX.pelo }), osoClaro = mate('#c79b70', { map: TEX.pelo });
+function crearSectario(tipo = 'sectario') {
+  const capa = { sectario: '#96694a', arquero: '#7f8a5c', bruto: '#4a3a34' }[tipo];
+  const piel = mate('#5c4a3d'), cuero = mate('#a5825f', { map: TEX.pelo }), oso = mate(capa, { map: TEX.pelo }), osoClaro = mate('#c79b70', { map: TEX.pelo });
   const raiz = new THREE.Group(), cadera = grupo(raiz, 0, .92, 0), torso = grupo(cadera);
   pieza(tubo([[0, -.12, 0, .17, .13], [0, .1, 0, .17, .12], [0, .38, 0, .22, .15], [0, .54, 0, .09, .08]], { lados: 14 }), cuero, 0, 0, 0, torso);
   // Capa de piel con el borde roto
@@ -184,8 +185,13 @@ function crearSectario() {
     pieza(tubo([[0, -.42, -.06, .055, .04], [0, -.42, .06, .06, .045], [0, -.43, .15, .04, .03]]), cuero, 0, 0, 0, rodilla);
     return { muslo, rodilla };
   });
-  const lanza = objeto3D('lanza'); lanza.rotation.x = Math.PI / 2; brazos[1].mano.add(lanza);
-  return { raiz, cadera, torso, cabeza, brazos, piernas, altoCadera: .92, lanza };
+  const arma = objeto3D({ sectario: 'lanza', arquero: 'arcoFuego', bruto: 'mazo' }[tipo]); arma.rotation.x = tipo === 'bruto' ? .35 : Math.PI / 2; brazos[1].mano.add(arma);
+  if (tipo === 'bruto') { // un escudo redondo de madera
+    const e = grupo(torso, -.12, .12, .42); pieza(cilindro(.46, .46, .07, 18), mate('#b98a5e', { map: TEX.tablas }), 0, 0, 0, e).rotation.x = Math.PI / 2;
+    const aro = pieza(new THREE.TorusGeometry(.46, .035, 6, 22), mate('#6d6a60', { metalness: .7, roughness: .45 }), 0, 0, .02, e); pieza(bola(.11, 10), aro.material, 0, 0, .06, e).scale.z = .6;
+    raiz.scale.setScalar(1.25);
+  }
+  return { raiz, cadera, torso, cabeza, brazos, piernas, altoCadera: .92 };
 }
 
 // Mueve un muñeco de dos piernas. Girar en X negativo lleva la pierna adelante.
@@ -344,6 +350,7 @@ function animarChamuco(m, { andando, corriendo, paso, garra, t }) {
 const ANIMALES = {
   conejo: { color: '#d8bd9e', alto: .16, largo: .2, ancho: .095, pata: .028, cabeza: .075, hocico: .05, orejas: .17 },
   cerdo:  { color: '#d79a92', alto: .4,  largo: .52, ancho: .24, pata: .06, cabeza: .17, hocico: .15, orejas: .1, liso: true },
+  jabali: { color: '#6b5444', alto: .46, largo: .55, ancho: .25, pata: .05, cabeza: .19, hocico: .2, orejas: .11, colmillos: true },
   lobo:   { color: '#9aa1aa', alto: .72, largo: .62, ancho: .17, pata: .045, cabeza: .13, hocico: .2, orejas: .14, cola: .5 },
   oso:    { color: '#8a5f45', alto: .85, largo: .95, ancho: .42, pata: .13, cabeza: .24, hocico: .2, orejas: .1 },
   perro:  { color: '#d8955a', alto: .5,  largo: .42, ancho: .13, pata: .035, cabeza: .11, hocico: .13, orejas: .12, cola: .36 },
@@ -362,6 +369,7 @@ function crearAnimal(tipo) {
     pieza(bola(r * .13, 8), tipo === 'lobo' ? mate('#e9b93a', { emissive: '#6a4a00' }) : oscuro, s * r * .6, r * .28, r * .72, cabeza);
     const o = d.orejas, oreja = pieza(tubo([[0, 0, 0, o * .28, o * .14], [0, o * .5, 0, o * (tipo === 'conejo' ? .2 : .26), o * .1], [0, o, -o * .1, .004]], { lados: 8 }), pelo, s * r * .55, r * .65, -r * .1, cabeza);
     oreja.rotation.z = -s * (tipo === 'mamut' ? 1.9 : tipo === 'conejo' ? .15 : .35);
+    if (d.colmillos) pieza(tubo([[s * .08, -.1, .26, .022], [s * .14, -.06, .33, .018], [s * .14, .04, .35, .004]], { lados: 6 }), mate('#efe6cf'), 0, 0, 0, cabeza);
     if (d.trompa) pieza(tubo([[s * .3, -.3, .4, .09], [s * .5, -.75, .85, .08], [s * .42, -.75, 1.5, .06], [s * .18, -.35, 1.85, .012]], { lados: 10, pasos: 6 }), mate('#e6dcc0', { roughness: .4 }), 0, 0, 0, cabeza);
   }
   if (d.trompa) { pieza(tubo([[0, -.05, .45, .24], [0, -.55, .75, .17], [0, -1.15, .8, .12], [0, -1.6, .95, .08]], { lados: 12, pasos: 6 }), pelo, 0, 0, 0, cabeza); pieza(bola(.42, 14), pelo, 0, .42, -.1, cabeza); }
@@ -395,6 +403,17 @@ function objeto3D(id) {
     case 'carbon': pieza(GEO.carbon ??= abollar(new THREE.IcosahedronGeometry(.13, 1), .2, 3), mate('#1b1c1f', { roughness: .35, flatShading: true }), 0, .1, 0, o); break;
     case 'lanza': barra(.017, -.75, 1.15, palo); { const p = pieza(new THREE.ConeGeometry(.045, .26, 4), hierro, 0, 0, 1.27, o); p.rotation.x = Math.PI / 2; p.scale.x = .4; } pieza(tubo([[0, 0, 1.02, .026], [0, 0, 1.14, .028]]), cuero, 0, 0, 0, o); break;
     case 'hacha': barra(.02, -.15, .55, palo); { const f = new THREE.Shape([[-.05, .02], [.06, .02], [.12, .24], [-.13, .24]].map(p => new THREE.Vector2(...p))); const h = pieza(new THREE.ExtrudeGeometry(f, { depth: .03, bevelSize: .008, bevelThickness: .012, bevelSegments: 1 }), hierro, .015, 0, .46, o); h.rotation.set(0, -Math.PI / 2, 0); } break;
+    case 'machete': barra(.022, -.12, .1, cuero); { const f = new THREE.Shape([[-.03, 0], [.03, 0], [.055, .5], [.02, .62], [-.03, .56]].map(p => new THREE.Vector2(...p))); const h = pieza(new THREE.ExtrudeGeometry(f, { depth: .012, bevelEnabled: false }), hierro, .006, 0, .1, o); h.rotation.set(Math.PI / 2, 0, 0); } break;
+    case 'lanzaRondon': { // asta con banderín tricolor
+      const oro = mate('#e3b04a', { metalness: .8, roughness: .3 });
+      barra(.019, -.75, 1.2, palo); const p = pieza(new THREE.ConeGeometry(.06, .36, 4), oro, 0, 0, 1.38, o); p.rotation.x = Math.PI / 2; p.scale.x = .4;
+      ['#f2c81e', '#1f4fa3', '#c8262c'].forEach((c, i) => pieza(caja(.01, .07, .34), mate(c), 0, -.06 - i * .07, .95, o)); break;
+    }
+    case 'honda': pieza(tubo([[0, -.16, 0, .02], [0, 0, 0, .021], [-.09, .13, 0, .015]], { lados: 7 }), palo, 0, 0, 0, o); pieza(tubo([[0, 0, 0, .02], [.09, .13, 0, .015]], { lados: 7 }), palo, 0, 0, 0, o); pieza(tubo([[-.09, .12, 0, .006], [0, .1, -.16, .01, .02], [.09, .12, 0, .006]], { lados: 6 }), cuero, 0, 0, 0, o); break;
+    case 'ballesta': pieza(caja(.05, .06, .7), palo, 0, .02, .15, o); pieza(tubo([[-.34, .04, .3, .01], [-.18, .04, .43, .018], [0, .04, .47, .022], [.18, .04, .43, .018], [.34, .04, .3, .01]], { lados: 6 }), hierro, 0, 0, 0, o); pieza(caja(.68, .008, .008), mate('#e8e2d0'), 0, .05, .3, o); barra(.009, .1, .6, palo, .065); break;
+    case 'escopeta': for (const x of [-.02, .02]) barra(.018, .05, .72, negro, .05).position.x = x; pieza(tubo([[0, -.07, -.36, .028, .07], [0, -.03, -.18, .026, .045], [0, 0, 0, .03, .045], [0, .01, .3, .03, .03]]), cuero, 0, 0, 0, o); break;
+    case 'trampa': pieza(new THREE.TorusGeometry(.32, .03, 6, 20), hierro, 0, .05, 0, o).rotation.x = Math.PI / 2; for (let i = 0; i < 12; i++) { const a = i * .5236, q = pieza(new THREE.ConeGeometry(.03, .16, 4), hierro, Math.cos(a) * .3, .12, Math.sin(a) * .3, o); q.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * -.5); } pieza(cilindro(.1, .1, .03, 10), palo, 0, .05, 0, o); break;
+    case 'barricada': for (const y of [.35, .85]) pieza(cilindro(.09, .1, 2.5, 8).rotateZ(Math.PI / 2), palo, 0, y, 0, o); for (let i = 0; i < 6; i++) { const e = pieza(tubo([[0, 0, -.35, .08], [0, 1.25, .3, .07], [0, 1.6, .48, .008]], { lados: 7, pasos: 1 }), palo, -1.1 + i * .44, 0, 0, o); e.rotation.z = (i % 2 ? .08 : -.08); } break;
     case 'hachaBuena': { // doble filo y mango rojo, para distinguirla
       const f = new THREE.Shape([[-.05, 0], [.06, 0], [.15, .26], [0, .3], [-.16, .26]].map(p => new THREE.Vector2(...p))), brillo = mate('#dfe8ec', { metalness: .9, roughness: .2 });
       barra(.023, -.18, .6, mate('#a8322a'));
@@ -577,13 +596,18 @@ function crearAvionModelo() {
 // Pantano de Vargas: el Monumento a los Lanceros, hundido y roto. Las alas de
 // concreto salen torcidas del barro y los jinetes de bronce quedaron regados.
 function crearMonumento() {
-  const g = new THREE.Group(), concreto = mate('#a9a89c', { map: TEX.roca }), bronce = mate('#a3b38c', { metalness: .3, roughness: .5, map: TEX.roca }), oxido = mate('#7a4a30');
+  const g = new THREE.Group(); g.scale.setScalar(ESCALA_MONUMENTO);
+  const concreto = mate('#8f8d82', { map: TEX.roca }), bronce = mate('#a3b38c', { metalness: .3, roughness: .5, map: TEX.roca }), oxido = mate('#7a4a30');
+  // Con la mitad de neblina, para que se reconozca desde el avión
+  for (const m of [concreto, bronce]) m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor )', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * .45 )')); };
   const ala = (pts) => pieza(tubo(pts, { lados: 8, pasos: 5, repite: [1, 4] }), concreto, 0, 0, 0, g);
-  ala([[-6.5, -1.2, -1.5, .55, 1.5], [-4.2, 1.6, -3, .5, 1.3], [-1.8, 4.3, -4.2, .42, 1.05], [.4, 6.2, -4.9, .3, .7]]);
+  // El ala principal sube como una rampa partida, y por ella saltan los lanceros
+  ala([[-9, -1.2, -.6, .7, 1.9], [-6, 1.6, -1.8, .65, 1.75], [-2.6, 4.9, -3, .55, 1.5], [.6, 7.9, -4, .45, 1.2], [2.2, 9.3, -4.4, .3, .8]]);
+  ala([[-6.8, -1, -4.6, .5, 1.3], [-4.4, 1.5, -4.9, .45, 1.1], [-2.4, 3.4, -5, .35, .8]]);
   ala([[-2.5, -1, 1.4, .5, 1.3], [.2, .9, .2, .45, 1.1], [1.6, 1.7, -.6, .4, .9]]);
   ala([[7, -1, 2.6, .5, 1.3], [5.2, 1.4, -.6, .48, 1.2], [4, 3.4, -3, .4, 1], [3.5, 4.3, -4.1, .35, .8]]);
   pieza(abollar(new THREE.IcosahedronGeometry(1.3, 2), .16, 2), concreto, 1.4, -.1, -4.2, g); pieza(abollar(new THREE.IcosahedronGeometry(.9, 2), .16, 8), concreto, -4.6, 0, 1.2, g);
-  for (const [x, y, z] of [[.4, 6.2, -4.9], [1.6, 1.7, -.6], [3.5, 4.3, -4.1]]) for (let i = 0; i < 4; i++) pieza(tubo([[x, y, z + (i - 1.5) * .2, .025], [x + .5, y + .4 + i * .08, z + (i - 1.5) * .3, .025], [x + .7 + i * .1, y + .3, z + (i - 1.5) * .35, .015]], { lados: 5 }), oxido, 0, 0, 0, g); // varillas dobladas
+  for (const [x, y, z] of [[2.2, 9.3, -4.4], [-2.4, 3.4, -5], [1.6, 1.7, -.6], [3.5, 4.3, -4.1]]) for (let i = 0; i < 4; i++) pieza(tubo([[x, y, z + (i - 1.5) * .2, .025], [x + .5, y + .4 + i * .08, z + (i - 1.5) * .3, .025], [x + .7 + i * .1, y + .3, z + (i - 1.5) * .35, .015]], { lados: 5 }), oxido, 0, 0, 0, g); // varillas dobladas
   const jinete = (x, y, z, rx, ry, rz) => {
     const c = crearAnimal('caballo'), h = grupo(c.cuerpo, 0, .3, 0); c.patas.forEach((p, i) => { p.rotation.x = i < 2 ? .7 : -.9; }); c.cabeza.rotation.x = -.3;
     pieza(tubo([[0, 0, 0, .15, .13], [0, .35, .06, .2, .14], [0, .62, .1, .08]]), bronce, 0, 0, 0, h); pieza(bola(.13, 10), bronce, 0, .78, .12, h); pieza(cilindro(.24, .26, .05, 12), bronce, 0, .87, .12, h);
@@ -591,9 +615,32 @@ function crearMonumento() {
     const l = pieza(cilindro(.022, .022, 3.2, 6), bronce, .3, .6, 1, h); l.rotation.x = Math.PI / 2 - .12;
     c.raiz.traverse(o => { if (o.isMesh) o.material = bronce; }); c.raiz.position.set(x, y, z); c.raiz.rotation.set(rx, ry, rz); g.add(c.raiz);
   };
-  jinete(-3.6, 2.3, -3.2, -.65, 1.95, .1); jinete(-1, 5.1, -4.5, -.6, 1.9, -.1); jinete(5, 1.6, -1.2, -.75, 3.5, .1);
+  for (const [x, y, z, r] of [[-6.4, 2.1, -1.4, -.5], [-3.9, 4.6, -2.3, -.6], [-1.3, 7, -3.1, -.65], [1.4, 9.4, -3.9, -.75]]) jinete(x, y, z, r, 1.85, .05); jinete(5, 1.6, -1.2, -.75, 3.5, .1);
   jinete(-.9, -.75, 1.1, -.35, .8, .3); jinete(5.9, -.5, 1.9, .2, -.6, 1.2); jinete(-5.6, -.9, -5, -.7, 2.6, -.4);
   return g;
+}
+
+// Una lanza perdida: clavada en el piso, con la nota amarrada
+function crearLanzaPerdida(conLuz = true) {
+  const g = new THREE.Group(), l = objeto3D('lanzaRondon'); l.rotation.x = -Math.PI / 2 - .1; l.position.y = .7; g.add(l);
+  pieza(caja(.16, .2, .015), mate('#f2e6c4'), .05, 1.05, .05, g).rotation.z = .2;
+  if (!conLuz) return g;
+  // La columna de luz se ve desde lejos
+  const luz = pieza(cilindro(.12, .3, 9, 10), new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 0, 4.5, 0, g); luz.castShadow = false;
+  return g;
+}
+
+// Don Anselmo: ruana, sombrero y bigote blanco
+function crearAnselmoModelo() {
+  const raiz = new THREE.Group(), piel = mate('#c08a64', { roughness: .7 }), ruana = mate('#8d8479', { map: TEX.pelo }), franja = mate('#5a3f35'), blanco = mate('#eeeae0'), paja = mate('#d9c48f'), tela = mate('#3b3f4a');
+  for (const s of [-1, 1]) { pieza(tubo([[s * .1, .08, 0, .075], [s * .1, .5, 0, .085], [s * .09, .8, 0, .1]]), tela, 0, 0, 0, raiz); pieza(tubo([[s * .1, .05, -.06, .055, .045], [s * .1, .04, .1, .055, .04], [s * .1, .03, .17, .03, .025]]), franja, 0, 0, 0, raiz); }
+  const torso = grupo(raiz, 0, .8, 0);
+  pieza(tubo([[0, -.28, 0, .36, .27], [0, -.05, 0, .34, .24], [0, .3, 0, .27, .18], [0, .5, 0, .12, .1]], { lados: 20 }), ruana, 0, 0, 0, torso); pieza(tubo([[0, -.24, 0, .367, .277], [0, -.17, 0, .36, .27]], { lados: 20 }), franja, 0, 0, 0, torso);
+  const cabeza = grupo(torso, 0, .62, .02); pieza(tubo([[0, -.12, 0, .07], [0, -.04, .01, .115, .12], [0, .08, 0, .13, .135], [0, .2, -.01, .09, .1]], { lados: 16 }), piel, 0, 0, 0, cabeza);
+  pieza(bola(.028, 8), piel, 0, .035, .145, cabeza); for (const s of [-1, 1]) { pieza(bola(.015, 8), mate('#1c1512', { roughness: .3 }), s * .05, .075, .125, cabeza); pieza(tubo([[0, 0, .135, .02], [s * .05, -.012, .125, .018], [s * .09, -.05, .09, .004]], { lados: 6 }), blanco, 0, 0, 0, cabeza); pieza(caja(.05, .012, .02), blanco, s * .05, .108, .125, cabeza); }
+  pieza(cilindro(.27, .28, .02, 24), paja, 0, .15, 0, cabeza); pieza(cilindro(.11, .14, .15, 18), paja, 0, .22, 0, cabeza); pieza(cilindro(.142, .145, .035, 18), franja, 0, .17, 0, cabeza);
+  const baston = pieza(cilindro(.018, .02, 1.15, 7), franja, .4, .58, .15, raiz), mano = pieza(bola(.045, 8), piel, .39, 1.0, .15, raiz); pieza(tubo([[.24, 1.12, .05, .06], [.39, 1, .15, .045]]), ruana, 0, 0, 0, raiz);
+  return { raiz, torso, cabeza };
 }
 
 function crearAltarModelo() {

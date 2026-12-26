@@ -55,6 +55,13 @@ function dibujarObjeto(g, id, enMano = false) {
     }
     case 'lanza': palo(g, enMano ? [[-22, 0], [42, 0]] : [[-16, 0], [8, 0]], 3, '#8a6238'); g.translate(enMano ? 42 : 8, 0); figura(g, 'M0 -5 L13 0 L0 5 Z', '#c4c9c6'); break;
     case 'hacha': palo(g, [[-6, 0], [18, 0]], 3.4, '#8a6238'); figura(g, 'M10 -1 L8 -13 C14 -14 20 -12 22 -9 L18 -1 Z', '#b9c0bf'); break;
+    case 'machete': palo(g, [[-14, 6], [-6, 3]], 5, '#6e4526'); figura(g, 'M-6 0 L14 -9 C17 -8 16 -3 13 -1 L-5 6 Z', '#c4ccd0'); break;
+    case 'lanzaRondon': palo(g, [[-16, 10], [8, -6]], 3, '#8a6238'); figura(g, 'M5 -8 L17 -13 L10 -2 Z', '#e3b04a'); figura(g, 'M-4 3 L4 -3 L8 2 L0 8 Z', '#f2c81e', null); figura(g, 'M0 8 L8 2 L10 5 L2 11 Z', '#1f4fa3', null); figura(g, 'M2 11 L10 5 L12 8 L4 14 Z', '#c8262c', null); break;
+    case 'honda': palo(g, [[0, 13], [0, 2], [-8, -8]], 4, '#8a6238'); palo(g, [[0, 2], [8, -8]], 4, '#8a6238'); palo(g, [[-8, -8], [0, -3], [8, -8]], 1.6, '#3a2417', null); break;
+    case 'ballesta': palo(g, [[-14, 0], [12, 0]], 4, '#8a6238'); g.strokeStyle = '#b9c0bf'; g.lineWidth = 3; g.beginPath(); g.arc(-2, 0, 13, -1.2, 1.2); g.stroke(); palo(g, [[3, -12], [-3, 0], [3, 12]], 1.2, '#eee', null); break;
+    case 'escopeta': palo(g, [[-4, -2], [15, -7]], 3, '#33383c'); palo(g, [[-3, 1], [15, -4]], 3, '#33383c'); figura(g, 'M-3 -3 L-14 4 L-13 10 L-1 3 Z', '#6e4526'); break;
+    case 'trampa': g.strokeStyle = '#9aa2a6'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 4, 13, 6, 0, 0, 6.3); g.stroke(); for (const x of [-10, -5, 0, 5, 10]) figura(g, `M${x - 2.5} 3 L${x} -7 L${x + 2.5} 3 Z`, '#c4ccd0', null); break;
+    case 'barricada': for (const x of [-10, -3, 4, 11]) figura(g, `M${x - 3} 12 L${x - 3} -6 L${x} -13 L${x + 3} -6 L${x + 3} 12 Z`, '#a8784a'); palo(g, [[-14, 2], [14, 2]], 3, '#6e4526'); break;
     case 'hachaBuena': palo(g, [[-8, 0], [18, 0]], 3.8, '#a8322a'); figura(g, 'M9 0 L5 -14 C12 -17 20 -15 24 -10 L19 0 Z', '#e2ebee'); figura(g, 'M10 0 L8 9 L19 9 L18 0 Z', '#e2ebee'); break;
     case 'mazo': palo(g, [[-6, 0], [16, 0]], 3.6, '#8a6238'); figura(g, 'M12 -10 L25 -10 L25 10 L12 10 Z', '#8b8f8d'); break;
     case 'shuriken': g.translate(enMano ? 5 : 0, 0); figura(g, 'M0 -11 L3 -3 L11 0 L3 3 L0 11 L-3 3 L-11 0 L-3 -3 Z', '#aeb6b8'); ovalo(g, 0, 0, 2, 2, '#1a1712'); break;

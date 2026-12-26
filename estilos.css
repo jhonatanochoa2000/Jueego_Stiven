@@ -95,3 +95,45 @@ kbd { display: inline-block; font: 700 14px/1 Andika, sans-serif; background: va
 @media (max-width: 860px) { #listaClases, #listaExtras { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 560px) { #menu { gap: 10px; } #menu h1 { font-size: 72px; } }
 @media (prefers-reduced-motion: reduce) { .medidor div.alerta { animation: none; } }
+
+/* --- Apuntar --- */
+#mira.apuntando { width: 26px; height: 26px; margin: -13px; border-color: #ffd27a; background: radial-gradient(#ffd27a 1.5px, transparent 2.5px); }
+
+/* --- Conversaciones --- */
+#dialogo { width: 640px; top: auto; bottom: 24px; transform: translate(-50%, 0); } #loQueDice { font-size: 18px; max-width: 60ch; }
+#respuestas { width: 100%; } #historia p { max-width: 64ch; }
+
+/* --- Celular: los controles solo aparecen si se juega con los dedos --- */
+.solo-celular, #tactil { display: none; }
+body.tactil .solo-pc { display: none; } body.tactil .solo-celular { display: block; } body.tactil .teclas.solo-celular { display: grid; }
+body.tactil #tactil { display: block; position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+button { touch-action: manipulation; }
+#tactil button { position: relative; padding: 0; border-radius: 50%; width: 58px; height: 58px; min-height: 0; font-size: 11px; background: #0b1413a8; border-color: #ece7d699; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#tactil button:active { background: var(--hueso); color: var(--noche); }
+#palanca { position: fixed; left: calc(86px + env(safe-area-inset-left)); top: calc(100% - 92px); width: 104px; height: 104px; margin: -52px; border: 2px solid #ece7d666; border-radius: 50%; background: #0b141344; pointer-events: none; }
+#palanca i { position: absolute; left: 27px; top: 27px; width: 46px; height: 46px; border-radius: 50%; background: #ece7d6aa; } #palanca.corre i { background: #ffd27a; }
+#botones { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 58px); gap: 9px; align-items: end; }
+#tactil #botonUsar { width: 76px; height: 76px; margin: -18px 0 0 -18px; font-size: 17px; background: #c8452fcc; }
+#tactil #botonPausa { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: 96px; width: 40px; height: 40px; }
+#masBotones { position: absolute; right: calc(212px + env(safe-area-inset-right)); bottom: 78px; display: grid; gap: 8px; }
+#tactil #masBotones button { width: 128px; height: 42px; border-radius: 6px; font-size: 14px; background: var(--bosque); }
+#tactil #botonAccion { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); width: max-content; max-width: 46vw; height: 44px; padding: 0 18px; border-radius: 6px; font-size: 15px; background: #26423ae6; border-color: #ffd27a; }
+body.tactil { --espacio: 42px; }
+body.tactil #estado { left: calc(12px + env(safe-area-inset-left)); top: 8px; width: 128px; gap: 2px; } body.tactil .medidor { grid-template-columns: 52px 1fr; font-size: 11px; } body.tactil .medidor div { height: 9px; }
+body.tactil #centro { top: 6px; width: 42vw; } body.tactil #reloj { font-size: 20px; display: inline; margin-right: 8px; } body.tactil :is(#falta, #puntos) { font-size: 11px; } body.tactil #objetivo { font-size: 12px; margin-top: 2px; padding: 3px 8px; }
+body.tactil #esquina { right: calc(12px + env(safe-area-inset-right)); top: 8px; font-size: 11px; } body.tactil #mapa { width: 84px; height: 84px; margin-bottom: 3px; } body.tactil :is(#ramas, #madera, #carbon) { font-size: 16px; margin-left: 3px; }
+body.tactil #abajo { bottom: calc(6px + env(safe-area-inset-bottom)); max-width: calc(100vw - 400px); } body.tactil #enMano { font-size: 11px; margin: 0; }
+body.tactil #maleta { overflow-x: auto; justify-content: safe center; pointer-events: auto; gap: 4px; scrollbar-width: none; } body.tactil #maleta .espacio { flex: 0 0 var(--espacio); width: var(--espacio); height: var(--espacio); min-height: 0; }
+body.tactil #aviso { bottom: 128px; font-size: 13px; padding: 5px 12px; width: max-content; max-width: 50vw; }
+.girar { color: #ffd27a; } @media (orientation: landscape) { body.tactil .girar { display: none; } }
+@media (max-height: 480px) {
+  #menu { left: calc(28px + env(safe-area-inset-left)); gap: 7px; width: min(560px, 92vw); } #menu h1 { font-size: 54px; padding-bottom: 20px; } #menu h1::after { height: 14px; }
+  #menu nav { grid-template-columns: repeat(3, 1fr); max-width: 480px; gap: 7px; } #menu nav button { padding: 6px 8px; font-size: 14px; } #menu .principal { font-size: 26px; } #menu p { font-size: 13px; }
+  .panel { padding: 14px 20px; gap: 10px; max-height: 98dvh; } h2 { font-size: 30px; } h3 { font-size: 19px; } .panel p { font-size: 14px; } #dialogo { bottom: 6px; } #loQueDice { font-size: 15px; }
+  .opciones button { padding: 7px 12px; } .opciones b { font-size: 20px; } .opciones span { font-size: 13px; }
+  #interior { width: min(390px, 60vw); padding: 12px; gap: 6px; } #dibujoInterior { max-height: 80px; object-fit: cover; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  #menu { left: 24px; width: calc(100vw - 48px); } #menu h1 { font-size: 76px; } .teclas, .opciones { grid-template-columns: 1fr; } .panel { padding: 18px; } #interior { right: 3vw; width: 94vw; }
+  body.tactil #centro { top: 128px; width: 94vw; } body.tactil #abajo { bottom: 158px; max-width: 94vw; } body.tactil #tactil #botonAccion { bottom: 236px; max-width: 90vw; } body.tactil #aviso { bottom: 290px; max-width: 92vw; } body.tactil #masBotones { right: 12px; bottom: 156px; }
+}

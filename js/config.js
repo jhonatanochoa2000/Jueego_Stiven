@@ -17,7 +17,7 @@ const CONFIG = {
   danoPerro: 2,
 
   // Puntaje de la partida (el récord queda guardado)
-  puntos: { noche: 100, cofre: 25, criatura: 5, arbol: 2, ganar: 300 },
+  puntos: { lanza: 60, sellar: 500, liberar: 1000, noche: 100, cofre: 25, criatura: 5, arbol: 2, ganar: 300 },
 
   lobosPorNoche: 3,        // cuántos lobos más aparecen cada día
 
@@ -28,6 +28,8 @@ const CONFIG = {
   sensibilidad: 0.0024,    // qué tan rápido gira la cámara con el mouse
 
   velocidad: 165,          // caminar (pasos por segundo)
+  velocidadApuntando: 85,  // apuntar da puntería, pero te hace lento
+  salto: { fuerza: 5.4, gravedad: 15, espera: 0.5, altoParaEsquivar: 0.5 }, // en metros; en el aire los golpes no te dan
   velocidadCorrer: 225,    // correr con doble toque hacia adelante (da más sed)
   segundosDobleToque: 0.35, // tiempo máximo entre los dos toques
 
@@ -61,7 +63,16 @@ const CONFIG = {
   ],
 
   // Defensas del ingeniero
-  vidaBarrera: 4,          // rasguños que aguanta
+  vidaBarrera: 4,          // golpes que aguanta
+
+  // Defensas que cualquiera construye con ramas
+  trampa: { ramas: 4, dano: 4, segundos: 4 },
+  barricada: { ramas: 8, vida: 6 },
+
+  // Puntería de las armas de lejos
+  desvioSinApuntar: 0.07,  // cuánto se puede torcer el tiro
+  danoApuntando: 1.5,      // apuntando, el tiro hace 1.5 veces el daño
+  danoSorpresa: 2,         // si el enemigo no te ha visto, el golpe vale doble
   torreta: { alcance: 420, segundosParalizado: 4, recarga: 10, dano: 3 },
 
   // El chamuco
@@ -101,18 +112,26 @@ const OBJETOS = {
   hacha:        { nombre: 'Hacha',        tipo: 'cerca', dano: 4, alcance: 65, espera: 0.55, tala: 2 }, // tala = lo que vale cada golpe a un árbol
   hachaBuena:   { nombre: 'Hacha buena',  tipo: 'cerca', dano: 5, alcance: 65, espera: 0.5, tala: 3 }, // 5 hachazos por árbol
   mazo:         { nombre: 'Mazo',         tipo: 'cerca', dano: 6, alcance: 65, espera: 0.9 },
+  machete:      { nombre: 'Machete',      tipo: 'cerca', dano: 4, alcance: 70, espera: 0.36 },
+  lanzaRondon:  { nombre: 'Lanza de Rondón', tipo: 'cerca', dano: 7, alcance: 105, espera: 0.5 }, // solo en el Pantano de Vargas
   espadaLaser:  { nombre: 'Espada láser', tipo: 'cerca', dano: 7, alcance: 80, espera: 0.4, tala: 2 },
 
   // armas de lejos: balas = cuántos tiros antes de recargar
+  // ruido = hasta dónde la oyen los enemigos (si no dice nada, es silenciosa)
+  honda:        { nombre: 'Honda',        tipo: 'lejos', dano: 2, espera: 0.5, balas: 4, recarga: 1.2, velocidad: 620 },
+  ballesta:     { nombre: 'Ballesta',     tipo: 'lejos', dano: 8, espera: 0.3, balas: 1, recarga: 1.7, velocidad: 950 },
+  escopeta:     { nombre: 'Escopeta',     tipo: 'lejos', dano: 3, espera: 0.5, balas: 2, recarga: 2.4, velocidad: 900, perdigones: 5, duracion: 0.3, ruido: 900 },
   shuriken:     { nombre: 'Shuriken',     tipo: 'lejos', dano: 2, espera: 0.4, balas: 5, recarga: 1.5, velocidad: 520 },
-  revolver:     { nombre: 'Revólver',     tipo: 'lejos', dano: 4, espera: 0.4, balas: 6, recarga: 2.2, velocidad: 900 },
-  rifle:        { nombre: 'Rifle',        tipo: 'lejos', dano: 10, espera: 0.3, balas: 1, recarga: 1.8, velocidad: 1200 },
-  canonLaser:   { nombre: 'Cañón láser',  tipo: 'lejos', dano: 9, espera: 0.3, balas: 2, recarga: 2.5, velocidad: 1000 },
+  revolver:     { nombre: 'Revólver',     tipo: 'lejos', dano: 4, espera: 0.4, balas: 6, recarga: 2.2, velocidad: 900, ruido: 700 },
+  rifle:        { nombre: 'Rifle',        tipo: 'lejos', dano: 10, espera: 0.3, balas: 1, recarga: 1.8, velocidad: 1200, ruido: 950 },
+  canonLaser:   { nombre: 'Cañón láser',  tipo: 'lejos', dano: 9, espera: 0.3, balas: 2, recarga: 2.5, velocidad: 1000, ruido: 500 },
   arcoFuego:    { nombre: 'Arco de fuego', tipo: 'lejos', dano: 4, espera: 0.6, balas: 3, recarga: 1.6, velocidad: 700, fuego: true },
 
   // cosas que se ponen en el piso (balas = cuántas trae)
   torreta:      { nombre: 'Torreta de plasma', tipo: 'poner', balas: 1 },
   barrera:      { nombre: 'Barreras',          tipo: 'poner', balas: 4 },
+  trampa:       { nombre: 'Trampas',           tipo: 'poner', balas: 2 },
+  barricada:    { nombre: 'Barricada',         tipo: 'poner', balas: 1 },
 };
 
 // EQUIPO: se pone solo al recogerlo y no ocupa espacio en la maleta.
@@ -160,15 +179,48 @@ const EXTRAS = {
 const CRIATURAS = {
   conejo:   { nombre: 'conejo', vida: 1,  velocidad: 170, huye: true, vision: 130, carne: 1, cantidad: 26 },
   cerdo:    { nombre: 'cerdo',  vida: 4,  velocidad: 120, huye: true, vision: 90,  carne: 2, cantidad: 18 },
-  lobo:     { nombre: 'lobo',   vida: 5,  velocidad: 150, vision: 190, dano: 8,  alcance: 42, carne: 1, cantidad: 14 },
+  lobo:     { nombre: 'lobo',   vida: 5,  velocidad: 150, vision: 190, dano: 8,  alcance: 42, carne: 1, cantidad: 18 },
+  jabali:   { nombre: 'jabalí', vida: 7,  velocidad: 195, vision: 150, dano: 12, alcance: 46, carne: 2, cantidad: 12 },
   oso:      { nombre: 'oso',    vida: 14, velocidad: 125, vision: 150, dano: 20, alcance: 55, carne: 3, cantidad: 6 },
   mamut:    { nombre: 'mamut',  vida: 30, velocidad: 110, vision: 0, dano: 30, alcance: 90, carne: 6, cantidad: 3 }, // tranquilo, si no lo molestas
-  sectario: { nombre: 'guardián de las pieles', vida: 6, velocidad: 128, vision: 270, dano: 10, alcance: 72, carne: 0, cantidad: 7 },
+  // Los guardianes (secta: true). "cantidad" son los que cuidan el refugio.
+  sectario: { nombre: 'guardián de las pieles', vida: 6, velocidad: 128, vision: 270, dano: 10, alcance: 72, carne: 0, cantidad: 8, secta: true, suelta: 'lanza', suerte: .4 },
+  arquero:  { nombre: 'arquero de las pieles', vida: 5, velocidad: 118, vision: 420, dano: 8, alcance: 340, carne: 0, cantidad: 3, secta: true, dispara: true, suelta: 'honda', suerte: .3 },
+  bruto:    { nombre: 'guardián con escudo', vida: 20, velocidad: 96, vision: 250, dano: 20, alcance: 80, carne: 0, cantidad: 2, secta: true, escudo: true, suelta: 'mazo', suerte: .5 },
 };
 
 // ---------------------------------------------------------------------
 // ESTRUCTURAS con cofres. De cada cofre sale una sola cosa, a la suerte.
 // ---------------------------------------------------------------------
+// LA LEYENDA: el monumento encerraba al chamuco. Cada lanza que devuelves lo
+// debilita y te deja escoger un poder. Con las necesarias, la última noche las
+// armas sí le hacen daño y puedes volver a encerrarlo.
+const LANZAS = {
+  sitios: ['cabana', 'torre', 'ruina', 'campamento', 'mina', 'hospital', 'refugio'], // hay una en cada uno
+  necesarias: 4,
+  debilita: 0.07,          // cada lanza le quita 7% de velocidad, daño y aguante a la luz
+  vidaChamuco: 60,         // para la pelea de la última noche
+  visionExtra: 1.3,        // si llevas una lanza, los enemigos te ven desde más lejos
+  diamantesAlSellar: 1, diamantesAlLiberar: 2,
+};
+const PODERES = {
+  luz:     { nombre: 'Luz de los lanceros', texto: 'La linterna espanta al chamuco en la mitad del tiempo y gasta la mitad.' },
+  brazo:   { nombre: 'Brazo de Rondón',     texto: 'Todos tus golpes y tiros hacen 30% más daño.' },
+  guardia: { nombre: 'Guardia del pantano', texto: 'En cada asalto viene un enemigo menos y tus defensas aguantan el doble.' },
+  marcha:  { nombre: 'Paso del páramo',     texto: 'Corres 15% más rápido y correr no te da sed.' },
+  aliento: { nombre: 'Aliento de la tropa', texto: 'Te curas solo tres veces más rápido.' },
+};
+
+// PATRULLAS: grupos de guardianes que caminan por el bosque, de un sitio a otro.
+const PATRULLAS = { cantidad: 5, grupo: ['sectario', 'sectario', 'arquero'] };
+
+// ASALTOS: cada noche, estos enemigos van por ti. El número es la noche.
+// La primera noche no viene nadie, para que alcances a prepararte.
+const ASALTOS = {
+  2: ['sectario', 'sectario', 'arquero'],
+  3: ['sectario', 'sectario', 'arquero', 'sectario', 'arquero', 'bruto'],
+};
+
 const GUARDIAS_POR_ESTRUCTURA = 2; // la primera cabaña no tiene, para aprender a jugar
 const ESTRUCTURAS = {
   cabana:     { nombre: 'una cabaña abandonada',  cantidad: 4, radio: 170 },
@@ -181,11 +233,11 @@ const ESTRUCTURAS = {
 // así que cada uno es un porcentaje.
 const PREMIOS = {
   cofre: {
-    vendaje: 22, armaduraCuero: 12, lanza: 12, hacha: 12, revolver: 10, sacoBueno: 10,
-    hachaBuena: 8, botiquin: 6, rifle: 4, armaduraHierro: 4,
+    vendaje: 18, armaduraCuero: 9, hacha: 9, lanza: 8, revolver: 8, sacoBueno: 8, machete: 7,
+    hachaBuena: 6, botiquin: 5, honda: 5, rifle: 4, ballesta: 4, armaduraHierro: 3, escopeta: 3, trampa: 3,
   },
   primero: { hacha: 1 }, // la cabaña cercana siempre trae un hacha
   refugio: { mazo: 1, shuriken: 1, hachaBuena: 1, rifle: 1, armaduraHierro: 1 },
-  pantano: { lanza: 1, revolver: 1, rifle: 1, armaduraHierro: 1 },
+  pantano: { lanza: 1, revolver: 1, rifle: 1, armaduraHierro: 1, lanzaRondon: 1 },
 };
 const ESTANTES_HOSPITAL = { vendaje: 5, botiquin: 3 }; // sin cofre, y no se vuelven a llenar

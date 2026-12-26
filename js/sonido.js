@@ -5,6 +5,7 @@
 // =====================================================================
 
 let audio = null, salida = null, ruidoBase = null;
+// (leer está en interfaz.js)
 let silencio = leer('silencio', false);
 
 // Los navegadores solo dejan sonar después de un clic o una tecla
@@ -62,6 +63,8 @@ const EFECTOS = {
   disparo: () => { ruido(.3, .6, 1800, { hasta: 200, q: .4 }); nota(140, .2, .4, { hasta: 40 }); },
   laser:   () => nota(1500, .25, .16, { tipo: 'sawtooth', hasta: 160 }),
   recarga: () => { ruido(.04, .25, 3000); ruido(.05, .3, 2000, { espera: .12 }); },
+  alerta:  () => { nota(620, .09, .13, { tipo: 'square' }); nota(830, .14, .13, { tipo: 'square', espera: .1 }); },
+  cuerno:  () => { nota(147, 1.3, .3, { tipo: 'sawtooth', hasta: 165, ataque: .15 }); nota(220, 1.3, .14, { tipo: 'sawtooth', hasta: 247, ataque: .15 }); },
   cofre:   () => { nota(200, .4, .1, { tipo: 'sawtooth', hasta: 320 }); [523, 659, 784].forEach((f, i) => nota(f, .3, .1, { espera: .3 + i * .09 })); },
   alivio:  () => nota(300, .4, .15, { tipo: 'triangle', hasta: 500 }),
   dolor:   () => nota(260, .22, .25, { tipo: 'square', hasta: 110 }),

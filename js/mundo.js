@@ -22,7 +22,7 @@ function crearMundo() {
   const T = CONFIG.tamanoMundo, centro = T / 2;
   mundo = {
     avion: { x: centro, y: centro - 130 },
-    lagos: [], valles: [], arboles: [], tocones: [], plantas: [], suelo: [], rocas: [],
+    lagos: [], valles: [], arboles: [], tocones: [], plantas: [], suelo: [], lanzas: [], notas: 0, anselmo: null, base: null, rocas: [], matas: [],
     sitios: [],        // refugio, mina y estructuras con cofres
     cofres: [], paredes: [], columnas: [], vetas: [], fogatas: [], carpas: [],
     casa: null, defensas: [], criaturas: [], disparos: [], particulas: [],
@@ -41,6 +41,11 @@ function crearMundo() {
     ocupado.push(p); return p;
   };
 
+  // El Pantano de Vargas siempre queda a la vista del avión, sin nada que lo tape
+  const lado = -Math.PI / 2 + .52, hacia = d => ({ x: centro + Math.cos(lado) * d, y: centro + Math.sin(lado) * d });
+  const pantano = { ...hacia(1190), r: 460 };
+  ocupado.push(pantano, { ...hacia(560), r: 170 });
+
   // Lagos: el primero siempre queda cerca del avión
   for (let i = 0; i < 9; i++) {
     const rx = azar(190, 330), p = sitio(rx, i ? 900 : 620, i ? 4200 : 800);
@@ -48,7 +53,7 @@ function crearMundo() {
   }
   ponerRefugio(sitio(430, 2100, 2700));
   ponerMina(sitio(330, 1000, 1500));
-  ponerPantano(sitio(460, 2300, 3600));
+  ponerPantano(pantano);
   let primera = true;
   for (const tipo in ESTRUCTURAS) for (let i = 0; i < ESTRUCTURAS[tipo].cantidad; i++) {
     // La primera cabaña está cerca y siempre trae un hacha
@@ -57,6 +62,9 @@ function crearMundo() {
   }
   for (let i = 0; i < 6; i++) mundo.valles.push(sitio(azar(260, 380), i ? 1000 : 600, i ? 4000 : 1000));
 
+  for (let i = 0; i < 520; i++) mundo.matas.push({ ...puntoAlAzar(), giro: azar(0, 6.28), tam: azar(.6, 1.3) }); // helechos
+
+  esconderLanzas(); crearAnselmo();
   crearAlturas();
   sembrarArboles();
   ponerPlantas('baya', 170);
@@ -71,6 +79,10 @@ function crearMundo() {
   for (const s of [-1, 1]) mundo.criaturas.push(crearCriatura('sectario', c.x + s * 70, c.y + 45));
   const lugares = mundo.sitios.filter(s => ESTRUCTURAS[s.tipo]).slice(1); // slice(1) se salta la primera
   for (const s of lugares) for (let i = 0; i < GUARDIAS_POR_ESTRUCTURA; i++) mundo.criaturas.push(crearCriatura('sectario', s.x - 60 + i * 120, s.y + s.r));
+  for (let i = 0; i < PATRULLAS.cantidad; i++) {
+    const p = { ...elegir(lugares) }, ruta = { meta: elegir(lugares) }; // el grupo comparte la misma ruta
+    PATRULLAS.grupo.forEach((tipo, k) => mundo.criaturas.push({ ...crearCriatura(tipo, p.x + k * 50, p.y + p.r + 120), ruta, puesto: k * 55 }));
+  }
 }
 
 // ---- El refugio enemigo, la mina y las estructuras ----
@@ -90,12 +102,14 @@ function ponerRefugio(p) {
 
 // Pantano de Vargas (Paipa, Boyacá): en el juego, el Monumento a los Lanceros
 // quedó hundido y destruido, y al lado hay un cofre con dos guardianes.
+const ESCALA_MONUMENTO = 1.6;
 function ponerPantano(p) {
   const s = mundo.pantano = { ...p, tipo: 'pantano', descubierto: false, charcos: [] };
   mundo.sitios.push(s);
   for (let i = 0; i < 9; i++) { const a = i * 2.4, d = 110 + i * 34; s.charcos.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, r: azar(85, 150) }); }
-  for (const [dx, dy, r] of [[-150, -110, 46], [-90, -70, 40], [40, -130, 44], [130, -80, 40], [-30, 30, 34], [190, 60, 30]]) mundo.columnas.push({ x: p.x + dx, y: p.y + dy, r });
-  s.cofre = { x: p.x + 60, y: p.y + 90, abierto: false, premios: PREMIOS.pantano };
+  const e = ESCALA_MONUMENTO;
+  for (const [dx, dy, r] of [[-190, -40, 40], [-130, -70, 42], [-70, -100, 40], [10, -125, 30], [130, -80, 40], [-30, 30, 34], [190, 60, 30]]) mundo.columnas.push({ x: p.x + dx * e, y: p.y + dy * e, r: r * e });
+  s.cofre = { x: p.x + 90, y: p.y + 190, abierto: false, premios: PREMIOS.pantano };
   mundo.cofres.push(s.cofre);
 }
 
@@ -212,7 +226,7 @@ function sembrarArboles() {
   for (let i = 0; i < 12000 && mundo.arboles.length < CONFIG.arboles; i++) {
     const p = { x: azar(60, T - 60), y: azar(60, T - 60) };
     if (!lugarLibre(p, 60) || distancia(p, { x: T / 2, y: T / 2 }) < 330 || mundo.valles.some(v => distancia(p, v) < v.r)) continue;
-    if (arbolesCerca(p).some(b => distancia(p, b) < 105)) continue;
+    if (arbolesCerca(p).some(b => distancia(p, b) < 105) || tapaElMonumento(p)) continue;
     agregarArbol(p.x, p.y, elegir(tipos), false);
   }
   // Un muro de pinos en las montañas de afuera
@@ -220,6 +234,23 @@ function sembrarArboles() {
     const lado = i % 4, a = azar(-700, T + 700), b = azar(30, 750);
     agregarArbol(lado < 2 ? a : lado === 2 ? -b : T + b, lado < 2 ? (lado ? -b : T + b) : a, 'pino', true);
   }
+}
+// ¿Está en medio de la línea que va del avión al monumento?
+function tapaElMonumento(p) {
+  const a = { x: CONFIG.tamanoMundo / 2, y: CONFIG.tamanoMundo / 2 }, m = mundo.pantano, k = limitar(((p.x - a.x) * (m.x - a.x) + (p.y - a.y) * (m.y - a.y)) / distancia(a, m) ** 2, 0, 1);
+  return distancia(p, { x: a.x + (m.x - a.x) * k, y: a.y + (m.y - a.y) * k }) < 210;
+}
+
+// ---- Las lanzas perdidas: una por cada tipo de sitio, en el más cercano ----
+function esconderLanzas() {
+  const centro = { x: CONFIG.tamanoMundo / 2, y: CONFIG.tamanoMundo / 2 };
+  const corre = { cabana: [40, 30], torre: [95, 60], ruina: [60, 60], campamento: [0, 100], mina: [0, 0], hospital: [-60, 40], refugio: [80, 70] };
+  for (const tipo of LANZAS.sitios) {
+    const s = mundo.sitios.filter(s => s.tipo === tipo).sort((a, b) => distancia(a, centro) - distancia(b, centro))[0];
+    mundo.lanzas.push({ x: s.x + corre[tipo][0], y: s.y + corre[tipo][1], tomada: false });
+  }
+  // Donde se clavan: al frente del monumento, del lado del avión
+  const m = mundo.pantano; mundo.base = { x: m.x - 60, y: m.y + 215 };
 }
 function talarArbol(a) {
   a.caido = true; mundo.cambio = true;
@@ -266,10 +297,10 @@ function soltar(id, x, y, balas, alto = 0) { // alto: metros sobre el piso
 }
 
 function reponerCriaturas(tipo) {
-  const vivas = mundo.criaturas.filter(c => c.tipo === tipo).length;
+  const vivas = CRIATURAS[tipo].secta ? 0 : mundo.criaturas.filter(c => c.tipo === tipo).length;
   for (let i = vivas; i < CRIATURAS[tipo].cantidad + (tipo === 'lobo' ? (juego.dia - 1) * CONFIG.lobosPorNoche : 0); i++) {
     let p;
-    if (tipo === 'sectario') {
+    if (CRIATURAS[tipo].secta) {
       const ang = azar(0, 6.28);
       p = { x: mundo.campamento.x + Math.cos(ang) * 260, y: mundo.campamento.y + Math.sin(ang) * 220 };
     } else {
@@ -290,7 +321,7 @@ function amanecerMundo() {
   for (const p of mundo.plantas) p.llena = true;
   for (const v of mundo.vetas) v.carbon = 5;
   ponerRamas(Math.max(0, 600 - mundo.suelo.filter(o => o.id === 'rama').length));
-  for (const tipo in CRIATURAS) if (tipo !== 'sectario') reponerCriaturas(tipo);
+  for (const tipo in CRIATURAS) if (!CRIATURAS[tipo].secta) reponerCriaturas(tipo);
   mundo.cambio = true;
 }
 
@@ -313,7 +344,7 @@ function chocar(p, radio) {
   for (const [dx, r] of [[-150, 40], [-75, 48], [0, 52], [75, 52], [140, 40]]) circulo({ x: mundo.avion.x + dx, y: mundo.avion.y }, r);
   for (const c of mundo.cofres) circulo(c, 17);
   for (const f of mundo.fogatas) circulo(f, 16);
-  for (const d of mundo.defensas) if (d.tipo === 'barrera') for (const c of circulosBarrera(d)) circulo(c, 16); else circulo(d, 14);
+  for (const d of mundo.defensas) if (d.tipo === 'trampa') continue; else if (esPared(d)) for (const c of circulosBarrera(d)) circulo(c, 16); else circulo(d, 14);
   if (mundo.casa) circulo(mundo.casa, 52 + mundo.casa.nivel * 30);
   for (const w of mundo.paredes) { // el punto más cercano de la pared, y lo alejamos de ahí
     const cx = limitar(p.x, w.x - w.ancho, w.x + w.ancho), cy = limitar(p.y, w.y - w.fondo, w.y + w.fondo);

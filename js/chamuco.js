@@ -13,11 +13,13 @@ let chamuco;
 
 function crearChamuco() {
   chamuco = { x: 0, y: 0, estado: 'oculto', visible: false, reloj: 0, mira: 0, paso: 0,
-    luz: 0, enojo: 0, descanso: 0, garra: 0, vistoHoy: false, giro: 1, paralizado: 0 };
+    luz: 0, enojo: 0, descanso: 0, garra: 0, vida: LANZAS.vidaChamuco, vistoHoy: false, giro: 1, paralizado: 0 };
 }
 
 // 1 la primera noche que aparece, y sube un poco con cada noche (hasta el doble)
-const masCadaNoche = () => Math.min(2, 1 + Math.max(0, juego.dia - CONFIG.chamuco.primerDia) * CONFIG.chamuco.masDificil);
+const masCadaNoche = () => Math.min(2, 1 + Math.max(0, juego.dia - CONFIG.chamuco.primerDia) * CONFIG.chamuco.masDificil) * (1 - jugador.clavadas * LANZAS.debilita);
+// La última noche, con las lanzas en su sitio, se le puede ganar
+const sePuedeSellar = () => jugador.clavadas >= LANZAS.necesarias && juego.dia >= CONFIG.nochesParaGanar && esDeNoche();
 
 function cambiarEstado(nuevo, segundos = 0) {
   chamuco.estado = nuevo; chamuco.reloj = segundos; chamuco.visible = nuevo !== 'oculto';
@@ -47,7 +49,7 @@ function actualizarChamuco(dt) {
 
   // --- ¿Lo está alumbrando la linterna? ---
   c.luz = loAlumbran() ? c.luz + dt : Math.max(0, c.luz - dt);
-  const aguante = datos.segundosDeLuz * masCadaNoche() * (c.estado === 'perseguir' ? 1.8 : 1);
+  const aguante = datos.segundosDeLuz * masCadaNoche() * (tienePoder('luz') ? .5 : 1) * (c.estado === 'perseguir' ? 1.8 : 1);
   if (c.luz > aguante && c.estado !== 'huir') { sonar('quejido'); huir(); }
 
   if (c.estado === 'huir') {
@@ -87,14 +89,8 @@ function actualizarChamuco(dt) {
     if (juego.dia < datos.primeraNocheAtaca) { if (dist > 260) mover(anguloA(meta), datos.caminar, dt); return; }
     if (dist > 26) { mover(anguloA(meta), datos.caminar * 1.4, dt); return; }
     if (c.descanso <= 0) {
-      c.descanso = 2.6; c.garra = .3; mundo.casa.puerta--;
-      sonar('rasguno'); particulas(meta.x, meta.y, 1.2, '#a5865c', 12); juego.sacudida = .25;
-      jugador.durmiendo = false; mostrarCasa();
-      if (mundo.casa.puerta <= 0) {
-        mundo.casa.puerta = CONFIG.casas[mundo.casa.nivel].resistencia;
-        avisar('¡El chamuco rompió la puerta!');
-        salirDeCasa(); rasgunar(); cambiarEstado('perseguir', 20);
-      } else avisar('Está rasguñando la puerta... ¡necesitas una fogata afuera!');
+      c.descanso = 2.6; c.garra = .3;
+      if (golpearPuerta(1)) { rasgunar(); cambiarEstado('perseguir', 20); }
     }
     return;
   }
@@ -145,9 +141,16 @@ function enojarse() {
   cambiarEstado('perseguir', 9); chamuco.enojo = 0; sonar('grunido');
 }
 
-// Pegarle o dispararle no le hace daño todavía (eso será en la pelea final)
-function provocarChamuco() {
+// Pegarle solo sirve la última noche y con las lanzas clavadas
+function provocarChamuco(dano) {
   particulas(chamuco.x, chamuco.y, 1.6, '#ffffff', 6); sonar('golpe');
+  if (sePuedeSellar()) {
+    chamuco.vida -= dano;
+    if (chamuco.vida <= 0) return sellarChamuco();
+    avisar(`¡Le dolió! Le queda ${Math.ceil(chamuco.vida / LANZAS.vidaChamuco * 100)}% de fuerza.`);
+    if (chamuco.estado !== 'huir') enojarse();
+    return;
+  }
   if (chamuco.estado === 'huir') return;
   avisar('¡Las armas no le hacen nada... y ahora está furioso!');
   enojarse();
@@ -156,6 +159,7 @@ function provocarChamuco() {
 function rasgunar() {
   chamuco.descanso = 2.4; chamuco.garra = .3;
   if (jugador.invencible > 0) return;
+  if (enElAire()) return avisar('¡Lo esquivaste con un salto!');
   juego.garras = .7; sonar('rasguno');
   golpearJugador(CONFIG.chamuco.dano * masCadaNoche(), 'chamuco');
 }
