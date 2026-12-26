@@ -178,7 +178,7 @@ function bucle(ahora) {
     if (juego.relojAtrapado > 2) terminar('El chamuco te ha atrapado', 'No le gusta la luz: alúmbralo con la linterna o quédate junto al fuego.');
   }
   actualizarMusica(dt); actualizarEfectos();
-  dibujar(dt); medirVelocidad(ahora);
+  medirVelocidad(ahora); dibujar(dt); // en este orden: cambiar la calidad borra la imagen y hay que volver a dibujarla
   requestAnimationFrame(bucle);
 }
 
