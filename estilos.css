@@ -109,6 +109,7 @@ body.tactil .solo-pc { display: none; } body.tactil .solo-celular { display: blo
 body.tactil #tactil { display: block; position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
 button { touch-action: manipulation; }
 #tactil button { position: relative; padding: 0; border-radius: 50%; width: 58px; height: 58px; min-height: 0; font-size: 10.5px; background: #0b1413a8; border-color: #ece7d699; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#tactil button:hover:not(:active) { color: var(--hueso); } /* en el celular el último botón tocado se queda en "hover" */
 #tactil button:active { background: var(--hueso); color: var(--noche); }
 #palanca { position: fixed; left: calc(74px + env(safe-area-inset-left)); top: calc(100% - 76px); width: 104px; height: 104px; margin: -52px; border: 2px solid #ece7d666; border-radius: 50%; background: #0b141344; pointer-events: none; }
 #palanca i { position: absolute; left: 27px; top: 27px; width: 46px; height: 46px; border-radius: 50%; background: #ece7d6aa; } #palanca.corre i { background: #ffd27a; }
