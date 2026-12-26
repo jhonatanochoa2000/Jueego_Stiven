@@ -53,9 +53,9 @@ function dibujarObjeto(g, id, enMano = false) {
       palo(g, [[4, 4], [12, 10]], 4, '#efe6d0'); figura(g, 'M-12 -4 C-10 -13 6 -12 9 -3 C11 5 4 9 -3 8 C-10 7 -13 2 -12 -4 Z', a ? '#8a4a22' : '#d9707a');
       g.strokeStyle = a ? '#5a2c12' : '#f3b3b6'; g.lineWidth = 2; g.beginPath(); g.moveTo(-7, -3); g.lineTo(-1, -7); g.moveTo(-3, 3); g.lineTo(4, -2); g.stroke(); break;
     }
-    case 'armadura': figura(g, 'M-11 -10 L-4 -8 L4 -8 L11 -10 L10 4 L0 12 L-10 4 Z', '#9aa3a3'); break;
     case 'lanza': palo(g, enMano ? [[-22, 0], [42, 0]] : [[-16, 0], [8, 0]], 3, '#8a6238'); g.translate(enMano ? 42 : 8, 0); figura(g, 'M0 -5 L13 0 L0 5 Z', '#c4c9c6'); break;
     case 'hacha': palo(g, [[-6, 0], [18, 0]], 3.4, '#8a6238'); figura(g, 'M10 -1 L8 -13 C14 -14 20 -12 22 -9 L18 -1 Z', '#b9c0bf'); break;
+    case 'hachaBuena': palo(g, [[-8, 0], [18, 0]], 3.8, '#a8322a'); figura(g, 'M9 0 L5 -14 C12 -17 20 -15 24 -10 L19 0 Z', '#e2ebee'); figura(g, 'M10 0 L8 9 L19 9 L18 0 Z', '#e2ebee'); break;
     case 'mazo': palo(g, [[-6, 0], [16, 0]], 3.6, '#8a6238'); figura(g, 'M12 -10 L25 -10 L25 10 L12 10 Z', '#8b8f8d'); break;
     case 'shuriken': g.translate(enMano ? 5 : 0, 0); figura(g, 'M0 -11 L3 -3 L11 0 L3 3 L0 11 L-3 3 L-11 0 L-3 -3 Z', '#aeb6b8'); ovalo(g, 0, 0, 2, 2, '#1a1712'); break;
     case 'vendaje': figura(g, 'M-12 -7 L6 -7 L6 8 L-12 8 Z', '#efe8d8'); ovalo(g, 6, .5, 5, 7.5, '#fff', BORDE); ovalo(g, 6, .5, 2, 3, '#cfc4ae', BORDE); palo(g, [[-12, 4], [-15, 12]], 3, '#efe8d8'); break;

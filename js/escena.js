@@ -193,7 +193,7 @@ function acomodarBosque(centro) {
     const otros = new Set();
     for (const o of mundo.suelo) if (cerca(o, 1500)) {
       if (o.id === 'rama' || o.id === 'madera') copias[o.id].poner(o, o.id === 'rama' ? .05 : .12, o.giro, 1.15);
-      else { otros.add(o); if (!modelos.has(o)) { const g = objeto3D(o.id); g.scale.setScalar(o.id === 'armadura' ? 1 : 1.35); g.position.copy(en3D(o, .25)); moviles.add(g); modelos.set(o, { raiz: g, suelto: true }); } }
+      else { otros.add(o); if (!modelos.has(o)) { const g = objeto3D(o.id); g.scale.setScalar(EQUIPO[o.id] ? 1 : 1.35); g.position.copy(en3D(o, o.alto || .25)); moviles.add(g); modelos.set(o, { raiz: g, suelto: true }); } }
     }
     for (const [o, m] of modelos) if (m.suelto && !otros.has(o)) { moviles.remove(m.raiz); modelos.delete(o); }
     mundo.vetas.forEach((v, i) => mundo.vetas3D[i].scale.setScalar(.45 + v.carbon * .13));
@@ -248,7 +248,8 @@ function actualizarFiguras(dt, t) {
   const j = jugador, r = protagonista;
   r.raiz.visible = !j.dentro; r.raiz.position.copy(en3D(j));
   r.raiz.rotation.y += difAngulo(giroDe(j.cuerpo), r.raiz.rotation.y) * Math.min(1, dt * 14);
-  r.armadura.visible = j.armadura; r.linterna.visible = j.linterna;
+  for (const id in r.armaduras) r.armaduras[id].visible = j.armadura === id;
+  r.maleta.scale.setScalar(j.saco ? 1.35 : 1); r.linterna.visible = j.linterna;
   const o = objetoEnMano(), arma = armaEnMano();
   if (enMano3D.id !== (o && o.id)) { // cambió lo que lleva en la mano
     if (enMano3D.g) r.brazos[1].mano.remove(enMano3D.g);
@@ -294,7 +295,7 @@ function actualizarFiguras(dt, t) {
     if (m.rayo) { m.rayo.visible = d.disparo > 0; m.rayo.scale.z = d.largo || 1; }
   }
   for (const c of mundo.cofres) if (c.abierto && c.tapa3D.rotation.x > -1.9) c.tapa3D.rotation.x -= dt * 4;
-  for (const [k, m] of modelos) { if (m.suelto) { m.raiz.rotation.y += dt * 1.2; m.raiz.position.y = alturaEn(k.x, k.y) + .3 + Math.sin(t * 2 + k.x) * .06; } else if (m.visto !== juego.cuadro) { moviles.remove(m.raiz); modelos.delete(k); } }
+  for (const [k, m] of modelos) { if (m.suelto) { m.raiz.rotation.y += dt * 1.2; m.raiz.position.y = alturaEn(k.x, k.y) + (k.alto || .3) + .06 + Math.sin(t * 2 + k.x) * .06; } else if (m.visto !== juego.cuadro) { moviles.remove(m.raiz); modelos.delete(k); } }
   for (const a of arbolesCerca(j)) if (a.temblor > -.1 && a.temblor !== 0 && a.copia >= 0) { // tiembla con cada golpe
     if (a.temblor <= 0) a.temblor = 0; const e = Math.sin(t * 60) * .03 * Math.max(0, a.temblor) / .3;
     for (const k of copias[a.tipo]) { const n = k.m.count; k.m.count = a.copia; k.poner(a, 0, a.giro, a.tam, a.tono, e); k.m.count = n; k.listo(); }
@@ -382,7 +383,7 @@ function dibujar(dt) {
 // Saca una foto de cada clase para la tienda
 function fotoClase(id, lienzo2D) {
   const e = new THREE.Scene(), c = new THREE.PerspectiveCamera(30, 1, .1, 20), m = crearProtagonista(id), arma = CLASES[id].objetos.find(o => OBJETOS[o].tipo !== 'comida');
-  m.linterna.visible = false; m.armadura.visible = !!CLASES[id].armadura; if (arma) { const o = objeto3D(arma), defensa = OBJETOS[arma].tipo === 'poner'; if (defensa) { o.position.set(.75, 0, -.1); o.scale.setScalar(.75); o.rotation.y = .5; m.raiz.add(o); } else { o.rotation.x = OBJETOS[arma].tipo === 'cerca' ? .4 : 1.2; m.brazos[1].mano.add(o); } }
+  m.linterna.visible = false; for (const a in m.armaduras) m.armaduras[a].visible = CLASES[id].armadura === a; if (arma) { const o = objeto3D(arma), defensa = OBJETOS[arma].tipo === 'poner'; if (defensa) { o.position.set(.75, 0, -.1); o.scale.setScalar(.75); o.rotation.y = .5; m.raiz.add(o); } else { o.rotation.x = OBJETOS[arma].tipo === 'cerca' ? .4 : 1.2; m.brazos[1].mano.add(o); } }
   animarPersona(m, { andando: false, paso: 0, t: 0, brazoDerecho: arma && OBJETOS[arma].tipo !== 'poner' ? -1 : null }); m.raiz.rotation.y = id === 'maleta' ? 2.5 : .45; e.add(m.raiz);
   const s = new THREE.DirectionalLight('#fff2dc', 3); s.position.set(2, 3, 4); e.add(new THREE.HemisphereLight('#dbe8ff', '#5a5040', 2), s); c.position.set(0, 1, 3.7); c.lookAt(0, .78, 0);
   visor.setPixelRatio(1); visor.setSize(260, 260, false); const antes = visor.getClearAlpha(); visor.setClearColor('#26423a', 1); visor.render(e, c); lienzo2D.getContext('2d').drawImage(visor.domElement, 0, 0, lienzo2D.width, lienzo2D.height); visor.setClearColor('#000', antes); ajustarTamano();

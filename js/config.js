@@ -28,7 +28,8 @@ const CONFIG = {
   sensibilidad: 0.0024,    // qué tan rápido gira la cámara con el mouse
 
   velocidad: 165,          // caminar (pasos por segundo)
-  velocidadCorrer: 225,    // correr con Shift (da más sed)
+  velocidadCorrer: 225,    // correr con doble toque hacia adelante (da más sed)
+  segundosDobleToque: 0.35, // tiempo máximo entre los dos toques
 
   // Necesidades. "En 3 días sin comer empieza el daño, y con 3 daños se muere".
   diasSinComer: 3,
@@ -97,7 +98,8 @@ const OBJETOS = {
 
   // armas de cerca: alcance en pasos, espera = segundos entre golpes
   lanza:        { nombre: 'Lanza',        tipo: 'cerca', dano: 3, alcance: 95, espera: 0.55 },
-  hacha:        { nombre: 'Hacha',        tipo: 'cerca', dano: 4, alcance: 65, espera: 0.55, tala: 3 },
+  hacha:        { nombre: 'Hacha',        tipo: 'cerca', dano: 4, alcance: 65, espera: 0.55, tala: 2 }, // tala = lo que vale cada golpe a un árbol
+  hachaBuena:   { nombre: 'Hacha buena',  tipo: 'cerca', dano: 5, alcance: 65, espera: 0.5, tala: 3 }, // 5 hachazos por árbol
   mazo:         { nombre: 'Mazo',         tipo: 'cerca', dano: 6, alcance: 65, espera: 0.9 },
   espadaLaser:  { nombre: 'Espada láser', tipo: 'cerca', dano: 7, alcance: 80, espera: 0.4, tala: 2 },
 
@@ -111,6 +113,14 @@ const OBJETOS = {
   // cosas que se ponen en el piso (balas = cuántas trae)
   torreta:      { nombre: 'Torreta de plasma', tipo: 'poner', balas: 1 },
   barrera:      { nombre: 'Barreras',          tipo: 'poner', balas: 4 },
+};
+
+// EQUIPO: se pone solo al recogerlo y no ocupa espacio en la maleta.
+// protege = qué parte del golpe quita (0.4 es el 40%)
+const EQUIPO = {
+  armaduraCuero:  { nombre: 'Armadura de cuero',  protege: 0.2 },
+  armaduraHierro: { nombre: 'Armadura de hierro', protege: 0.4 },
+  sacoBueno:      { nombre: 'Saco bueno', espacios: 5 }, // espacios que le suma a la maleta
 };
 const PUNO = { nombre: 'Puño', tipo: 'cerca', dano: 1, alcance: 50, espera: 0.35 };
 
@@ -126,7 +136,7 @@ const CLASES = {
                texto: 'Empieza con un rifle: muy fuerte, pero de una sola bala.' },
   arquero:   { nombre: 'Arquero',   precio: 200, espacios: 5,  objetos: ['arcoFuego'],
                texto: 'Sus flechas de fuego cocinan la carne de una vez.' },
-  caballero: { nombre: 'Caballero', precio: 600, espacios: 5,  objetos: ['rifle'], armadura: true,
+  caballero: { nombre: 'Caballero', precio: 600, espacios: 5,  objetos: ['rifle'], armadura: 'armaduraHierro',
                texto: 'Empieza con armadura de hierro y un rifle.' },
   ingeniero: { nombre: 'Ingeniero', precio: 600, espacios: 6,  objetos: ['torreta', 'barrera'],
                texto: 'Pone barreras y una torreta de plasma que paraliza al chamuco.' },
@@ -140,7 +150,7 @@ const CLASES = {
 const EXTRAS = {
   perro:    { nombre: 'Perro ayudante',   precio: 1, texto: 'Te sigue, muerde a los lobos y ladra si el chamuco se acerca.' },
   armadura: { nombre: 'Armadura inicial', precio: 1, texto: 'Empiezas cada partida con armadura de hierro.' },
-  hacha:    { nombre: 'Hacha inicial',    precio: 1, texto: 'Empiezas con un hacha: talas en 5 golpes.' },
+  hacha:    { nombre: 'Hacha inicial',    precio: 1, texto: 'Empiezas con un hacha: talas en 8 golpes, no en 15.' },
   linterna: { nombre: 'Pilas grandes',    precio: 1, texto: 'La batería de la linterna dura el doble.' },
 };
 
@@ -157,7 +167,7 @@ const CRIATURAS = {
 };
 
 // ---------------------------------------------------------------------
-// ESTRUCTURAS con cofres. En cada cofre sale un arma y otras cosas al azar.
+// ESTRUCTURAS con cofres. De cada cofre sale una sola cosa, a la suerte.
 // ---------------------------------------------------------------------
 const GUARDIAS_POR_ESTRUCTURA = 2; // la primera cabaña no tiene, para aprender a jugar
 const ESTRUCTURAS = {
@@ -167,9 +177,15 @@ const ESTRUCTURAS = {
   campamento: { nombre: 'un campamento vacío',    cantidad: 3, radio: 160 },
   hospital:   { nombre: 'el hospital abandonado', cantidad: 1, radio: 260, lejos: 2600 },
 };
+// El número es la suerte: entre más alto, más sale. Los de "cofre" suman 100,
+// así que cada uno es un porcentaje.
 const PREMIOS = {
-  hospital: { vendaje: 5, botiquin: 3 }, // no se vuelve a llenar
-  pantano: ['lanza', 'revolver', 'rifle', 'armadura'], // sale uno solo, a la suerte
-  armas: ['lanza', 'hacha', 'mazo', 'shuriken', 'revolver', 'rifle'],
-  extras: ['vendaje', 'vendaje', 'vendaje', 'botiquin', 'armadura', 'carneAsada', 'manzana', 'naranja', 'madera', 'madera', 'carbon', 'carbon'],
+  cofre: {
+    vendaje: 22, armaduraCuero: 12, lanza: 12, hacha: 12, revolver: 10, sacoBueno: 10,
+    hachaBuena: 8, botiquin: 6, rifle: 4, armaduraHierro: 4,
+  },
+  primero: { hacha: 1 }, // la cabaña cercana siempre trae un hacha
+  refugio: { mazo: 1, shuriken: 1, hachaBuena: 1, rifle: 1, armaduraHierro: 1 },
+  pantano: { lanza: 1, revolver: 1, rifle: 1, armaduraHierro: 1 },
 };
+const ESTANTES_HOSPITAL = { vendaje: 5, botiquin: 3 }; // sin cofre, y no se vuelven a llenar

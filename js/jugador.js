@@ -9,7 +9,8 @@ function crearJugador(idClase) {
   const clase = CLASES[idClase];
   jugador = {
     x: CONFIG.tamanoMundo / 2, y: CONFIG.tamanoMundo / 2 + 60,
-    clase: idClase, vida: 100, armadura: !!clase.armadura,
+    clase: idClase, vida: 100, armadura: clase.armadura || null, // null, 'armaduraCuero' o 'armaduraHierro'
+    saco: false, corriendo: false,
     hambre: CONFIG.hambreInicial, sed: CONFIG.sedInicial, bano: CONFIG.banoInicial,
     relojDano: { hambre: 0, sed: 0, bano: 0 }, // cuentan los segundos hasta el próximo daño
     maleta: new Array(clase.espacios).fill(null), // null = espacio vacío
@@ -27,7 +28,7 @@ function crearJugador(idClase) {
   clase.objetos.forEach((id, i) => { jugador.maleta[i] = crearObjeto(id); });
   // Extras comprados con diamantes
   const tiene = id => progreso.extras.includes(id);
-  if (tiene('armadura')) jugador.armadura = true;
+  if (tiene('armadura')) jugador.armadura = 'armaduraHierro';
   if (tiene('hacha')) jugador.maleta[clase.objetos.length] = crearObjeto('hacha');
   jugador.gastoLinterna = tiene('linterna') ? 1.3 : 2.6;
   if (tiene('perro')) mundo.perro = crearPerro();
@@ -76,11 +77,11 @@ function actualizarJugador(dt) {
   let dy = (teclas.KeyS || teclas.ArrowDown ? 1 : 0) - (teclas.KeyW || teclas.ArrowUp ? 1 : 0);
   const largo = Math.hypot(dx, dy);
   j.andando = largo > 0;
+  if (dy >= 0) j.corriendo = false; // solo se corre hacia adelante; al soltar la tecla, para
   if (j.andando) {
-    const corre = teclas.ShiftLeft || teclas.ShiftRight;
     const barro = mundo.pantano.charcos.some(q => distancia(q, j) < q.r) ? .6 : 1; // en el pantano se camina lento
-    const v = (corre ? CONFIG.velocidadCorrer : CONFIG.velocidad) * barro;
-    if (corre) j.sed = Math.max(0, j.sed - dt * .9);
+    const v = (j.corriendo ? CONFIG.velocidadCorrer : CONFIG.velocidad) * barro;
+    if (j.corriendo) j.sed = Math.max(0, j.sed - dt * .9);
     // "Adelante" es hacia donde mira la cámara: giramos el movimiento con seno y coseno
     const adelante = -dy / largo, derecha = dx / largo, c = Math.cos(j.mira), s = Math.sin(j.mira);
     const mx = c * adelante - s * derecha, my = s * adelante + c * derecha;
@@ -99,6 +100,7 @@ function actualizarJugador(dt) {
     avisar(s.tipo === 'refugio' ? '¡El refugio de los que adoran al chamuco! Tienen lanzas.'
       : s.tipo === 'pantano' ? 'Pantano de Vargas, Paipa. El monumento se hundió, y dos guardianes cuidan un cofre.'
       : s.tipo === 'mina' ? 'Encontraste la mina: aquí hay carbón para la fogata.'
+      : s.tipo === 'hospital' ? 'Encontraste el hospital abandonado. Hay vendajes y kits en los estantes.'
       : `Encontraste ${ESTRUCTURAS[s.tipo].nombre}. ¡Busca el cofre!`);
   }
 }
@@ -137,11 +139,13 @@ function quitarVida(cantidad, causa) {
   if (j.vida <= 0) { j.vida = 0; perder(causa); }
 }
 
+const proteccion = id => id ? EQUIPO[id].protege : 0;
+
 // Un golpe de una criatura (la armadura protege, las necesidades no)
 function golpearJugador(dano, causa) {
   if (jugador.invencible > 0 || jugador.dentro) return;
   jugador.invencible = .6; jugador.enBano = 0;
-  quitarVida(jugador.armadura ? dano * .6 : dano, causa);
+  quitarVida(dano * (1 - proteccion(jugador.armadura)), causa);
 }
 
 function comer(indice) {
@@ -325,18 +329,32 @@ function buscarAccion() {
 function nombreDe(id) {
   if (id === 'rama' || id === 'madera') return id;
   if (id === 'carbon') return 'carbón';
-  if (id === 'armadura') return 'armadura';
-  return OBJETOS[id].nombre.toLowerCase();
+  return (OBJETOS[id] || EQUIPO[id]).nombre.toLowerCase();
 }
 
 function recoger(o) {
   if (o.id === 'rama') jugador.ramas++;
   else if (o.id === 'madera') jugador.madera++;
   else if (o.id === 'carbon') jugador.carbon += 2;
-  else if (o.id === 'armadura') { jugador.armadura = true; avisar('Te pusiste la armadura: los golpes duelen menos.'); }
+  else if (EQUIPO[o.id]) { if (!ponerseEquipo(o.id)) return; }
   else if (!guardarEnMaleta(o.id, o.balas)) return;
   mundo.suelo.splice(mundo.suelo.indexOf(o), 1); mundo.cambio = true;
   sonar('recoger');
+}
+
+const leSirve = id => !EQUIPO[id] || (id === 'sacoBueno' ? !jugador.saco : EQUIPO[id].protege > proteccion(jugador.armadura));
+
+function ponerseEquipo(id) { // devuelve false si ya tiene uno igual o mejor
+  if (!leSirve(id)) { avisar('Ya llevas uno igual o mejor.'); return false; }
+  if (id === 'sacoBueno') {
+    jugador.saco = true;
+    for (let i = 0; i < EQUIPO.sacoBueno.espacios; i++) jugador.maleta.push(null);
+    avisar(`¡Un saco bueno! Ahora te caben ${jugador.maleta.length} cosas.`);
+  } else {
+    jugador.armadura = id;
+    avisar(`Te pusiste la ${nombreDe(id)}: los golpes duelen ${Math.round(EQUIPO[id].protege * 100)}% menos.`);
+  }
+  return true;
 }
 
 function soltarDeLaMano() { // tecla G
@@ -349,7 +367,17 @@ function soltarDeLaMano() { // tecla G
 function abrirCofre(c) {
   c.abierto = true; sonar('cofre'); sumarPuntos('cofre');
   if (c.diamantes) ganarDiamantes(c.diamantes);
-  c.contenido.forEach((id, i) => soltar(id, c.x + (i - (c.contenido.length - 1) / 2) * 30, c.y + 38));
+  const id = sortear(c.premios);
+  soltar(id, c.x, c.y + 38);
+  avisar(`Del cofre salió: ${nombreDe(id)}.`);
+}
+
+// Saca un solo premio. Cada uno tiene tantas boletas como diga su número, y no
+// entran al sorteo las armaduras ni el saco que ya no le sirven al jugador.
+function sortear(premios) {
+  const posibles = Object.keys(premios).filter(leSirve);
+  let boleta = Math.random() * posibles.reduce((suma, id) => suma + premios[id], 0);
+  return posibles.find(id => (boleta -= premios[id]) < 0) || posibles[0];
 }
 
 function ganarDiamantes(n) { // se guardan de una vez, aunque pierdas la partida

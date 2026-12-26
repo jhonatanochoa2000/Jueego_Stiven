@@ -139,11 +139,14 @@ function crearProtagonista(clase) {
   cuerpo.scale.setScalar(e); pieza(caja(.17 * e, .11 * e, .05), mate('#6e4526'), 0, -.07, -.125 * e, maleta);
   for (const s of [-1, 1]) pieza(tubo([[s * .1, .17, .02, .018, .008], [s * .11, .19, .15, .018, .008], [s * .12, .05, .285, .018, .008], [s * .13, -.13, .2, .018, .008]], { lados: 6 }), mate('#6e4526'), 0, 0, 0, maleta);
 
-  const armadura = grupo(torso);
-  pieza(tubo([[0, .02, 0, .195, .155], [0, .2, .01, .2, .165], [0, .36, 0, .18, .135]], { lados: 14 }), metal, 0, 0, 0, armadura);
-  for (const s of [-1, 1]) pieza(bola(.088, 12), metal, s * .2, .39, 0, armadura);
+  const armaduras = {};
+  for (const [id, mat] of [['armaduraHierro', metal], ['armaduraCuero', mate('#7a4a26')]]) {
+    const armadura = armaduras[id] = grupo(torso);
+    pieza(tubo([[0, .02, 0, .195, .155], [0, .2, .01, .2, .165], [0, .36, 0, .18, .135]], { lados: 14 }), mat, 0, 0, 0, armadura);
+    for (const s of [-1, 1]) pieza(bola(.088, 12), mat, s * .2, .39, 0, armadura);
+  }
   const linterna = objeto3D('linterna'); linterna.rotation.x = Math.PI / 2; linterna.position.y = -.03; brazos[0].mano.add(linterna);
-  return { raiz, cadera, torso, cabeza, brazos, piernas, armadura, linterna, altoCadera: .72 };
+  return { raiz, cadera, torso, cabeza, brazos, piernas, armaduras, maleta, linterna, altoCadera: .72 };
 }
 
 // =====================  GUARDIÁN DE LAS PIELES  ======================
@@ -392,6 +395,12 @@ function objeto3D(id) {
     case 'carbon': pieza(GEO.carbon ??= abollar(new THREE.IcosahedronGeometry(.13, 1), .2, 3), mate('#1b1c1f', { roughness: .35, flatShading: true }), 0, .1, 0, o); break;
     case 'lanza': barra(.017, -.75, 1.15, palo); { const p = pieza(new THREE.ConeGeometry(.045, .26, 4), hierro, 0, 0, 1.27, o); p.rotation.x = Math.PI / 2; p.scale.x = .4; } pieza(tubo([[0, 0, 1.02, .026], [0, 0, 1.14, .028]]), cuero, 0, 0, 0, o); break;
     case 'hacha': barra(.02, -.15, .55, palo); { const f = new THREE.Shape([[-.05, .02], [.06, .02], [.12, .24], [-.13, .24]].map(p => new THREE.Vector2(...p))); const h = pieza(new THREE.ExtrudeGeometry(f, { depth: .03, bevelSize: .008, bevelThickness: .012, bevelSegments: 1 }), hierro, .015, 0, .46, o); h.rotation.set(0, -Math.PI / 2, 0); } break;
+    case 'hachaBuena': { // doble filo y mango rojo, para distinguirla
+      const f = new THREE.Shape([[-.05, 0], [.06, 0], [.15, .26], [0, .3], [-.16, .26]].map(p => new THREE.Vector2(...p))), brillo = mate('#dfe8ec', { metalness: .9, roughness: .2 });
+      barra(.023, -.18, .6, mate('#a8322a'));
+      for (const s of [1, -1]) { const h = pieza(new THREE.ExtrudeGeometry(f, { depth: .03, bevelSize: .008, bevelThickness: .012, bevelSegments: 1 }), brillo, .015 * s, 0, .48, o); h.rotation.set(0, -Math.PI / 2 * s, 0); if (s < 0) h.scale.y = -.6; }
+      break;
+    }
     case 'mazo': barra(.022, -.15, .6, palo); pieza(caja(.15, .3, .16), mate('#77797a', { map: TEX.roca }), 0, 0, .6, o); break;
     case 'shuriken': for (let i = 0; i < 4; i++) { const p = pieza(new THREE.ConeGeometry(.04, .13, 4), hierro, Math.cos(i * 1.57) * .07, 0, .1 + Math.sin(i * 1.57) * .07, o); p.scale.z = .25; p.rotation.set(Math.PI / 2, 0, 0); p.rotation.z = i * 1.57 - 1.57; } break;
     case 'revolver': barra(.017, .02, .27, negro, .05); { const c = barra(.036, .0, .09, hierro, .035); c.rotation.x = Math.PI / 2; } pieza(tubo([[0, .03, 0, .02, .025], [0, -.06, -.04, .022, .03], [0, -.12, -.05, .024, .032]]), cuero, 0, 0, 0, o); break;
@@ -409,7 +418,8 @@ function objeto3D(id) {
       for (const x of [-1.25, 1.25]) { pieza(caja(.16, 1.7, .16), negro, x, .85, 0, o); pieza(bola(.08, 10), new THREE.MeshBasicMaterial({ color: '#6fe6ff' }), x, 1.74, 0, o); }
       { const p = pieza(caja(2.35, 1.4, .05), new THREE.MeshBasicMaterial({ color: '#46cfee', transparent: true, opacity: .35, depthWrite: false, side: THREE.DoubleSide }), 0, .85, 0, o); p.castShadow = false; for (const y of [.25, .65, 1.05, 1.45]) pieza(caja(2.35, .025, .06), new THREE.MeshBasicMaterial({ color: '#b8f5ff' }), 0, y, 0, o); } break;
     case 'linterna': barra(.022, -.08, .12, negro); barra(.036, .12, .18, negro); barra(.031, .178, .184, new THREE.MeshBasicMaterial({ color: '#fff3c8' })); break;
-    case 'armadura': pieza(tubo([[0, 0, 0, .19, .14], [0, .2, .02, .2, .15], [0, .36, 0, .15, .1]], { lados: 14 }), hierro, 0, 0, 0, o); break;
+    case 'sacoBueno': pieza(tubo([[0, .02, 0, .15, .12], [0, .16, 0, .19, .15], [0, .3, 0, .15, .12], [0, .38, 0, .05, .05], [0, .44, 0, .09, .08]], { lados: 14 }), mate('#8a5a32'), 0, 0, 0, o); pieza(new THREE.TorusGeometry(.055, .014, 6, 16), mate('#e2c98a'), 0, .385, 0, o).rotation.x = Math.PI / 2; break;
+    case 'armaduraCuero': case 'armaduraHierro': pieza(tubo([[0, 0, 0, .19, .14], [0, .2, .02, .2, .15], [0, .36, 0, .15, .1]], { lados: 14 }), id === 'armaduraCuero' ? cuero : hierro, 0, 0, 0, o); break;
     case 'carneCruda': case 'carneAsada': pieza(tubo([[-.12, 0, 0, .03], [-.04, .01, 0, .085, .06], [.07, 0, .01, .075, .055], [.13, 0, 0, .02]], { lados: 12 }), mate(id === 'carneAsada' ? '#7b4021' : '#c4606a', { roughness: .45 }), 0, .07, 0, o); pieza(tubo([[.1, 0, 0, .018], [.24, .01, 0, .016]]), mate('#efe6d0'), 0, .07, 0, o); break;
     case 'vendaje': pieza(cilindro(.08, .08, .13, 16), mate('#efe8d8'), 0, .08, 0, o); pieza(cilindro(.03, .03, .135, 10), mate('#b8ab92'), 0, .08, 0, o); break;
     case 'botiquin': pieza(caja(.34, .24, .14), mate('#d2382f', { roughness: .5 }), 0, .13, 0, o); pieza(caja(.16, .05, .15), mate('#fff'), 0, .13, 0, o); pieza(caja(.05, .16, .15), mate('#fff'), 0, .13, 0, o); break;
@@ -515,6 +525,7 @@ function crearEstructura(s) {
     pieza(caja(11.8, .08, 7.9), mate('#b9bdb2', { map: TEX.roca }), 0, 0, 0, g);
     pieza(caja(6.4, .22, 8.2), muro, -2.9, 3.3, 0, g); const losa = pieza(caja(4.5, .2, 5), muro, 3.6, 2.2, -1, g); losa.rotation.z = -.42; // un pedazo del techo se cayó
     pieza(caja(1.9, .26, .5), muro, 0, 3.05, 3.9, g); for (const [a, b] of [[1.3, .4], [.4, 1.3]]) pieza(caja(a, b, .1), rojo, -3.4, 2.35, 4.14, g);
+    for (const [x, w] of [[-2.7, 4.9], [3.9, 3]]) { for (const y of [ALTO_ESTANTE, 1.7]) pieza(caja(w, .05, .5), tablas, x, y, -3.3, g); for (const a of [-1, 1]) pieza(caja(.06, 1.75, .5), fierro, x + a * w / 2, .87, -3.3, g); } // estantes
     for (const [x, z] of [[-4.4, .3], [-4.4, 2.35], [4.1, 1.25]]) { pieza(caja(1.9, .16, .85), sabana, x, .62, z, g); pieza(caja(.4, .14, .6), mate('#ffffff'), x - .65, .75, z, g); pieza(caja(.06, .55, .85), fierro, x - .97, .8, z, g); for (const a of [-.85, .85]) for (const b of [-.35, .35]) pieza(cilindro(.025, .025, .6, 6), fierro, x + a, .3, z + b, g); }
   } else if (s.tipo === 'torre') {
     for (const a of [-1, 1]) for (const b of [-1, 1]) pieza(tubo([[a * 1.85, -.4, b * 1.85, .15], [a * 1.5, 6.2, b * 1.5, .12]], { lados: 8, pasos: 1, repite: [1, 4] }), tronco, 0, 0, 0, g);

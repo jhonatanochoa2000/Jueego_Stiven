@@ -52,7 +52,7 @@ function crearMundo() {
   let primera = true;
   for (const tipo in ESTRUCTURAS) for (let i = 0; i < ESTRUCTURAS[tipo].cantidad; i++) {
     // La primera cabaña está cerca y siempre trae un hacha
-    ponerEstructura(tipo, sitio(ESTRUCTURAS[tipo].radio, primera ? 700 : ESTRUCTURAS[tipo].lejos || 1100, primera ? 1000 : 4100), primera ? 'hacha' : elegir(PREMIOS.armas));
+    ponerEstructura(tipo, sitio(ESTRUCTURAS[tipo].radio, primera ? 700 : ESTRUCTURAS[tipo].lejos || 1100, primera ? 1000 : 4100), primera ? PREMIOS.primero : PREMIOS.cofre);
     primera = false;
   }
   for (let i = 0; i < 6; i++) mundo.valles.push(sitio(azar(260, 380), i ? 1000 : 600, i ? 4000 : 1000));
@@ -79,14 +79,12 @@ function ponerRefugio(p) {
   mundo.sitios.push(mundo.campamento);
   mundo.altar = { x: p.x, y: p.y - 40 };
   mundo.columnas.push({ ...mundo.altar, r: 40 });
-  const cofre = (dx, dy, contenido) => mundo.cofres.push({ x: p.x + dx, y: p.y + dy, abierto: false, contenido });
+  const cofre = (dx, dy) => mundo.cofres.push({ x: p.x + dx, y: p.y + dy, abierto: false, premios: PREMIOS.refugio });
   for (const [dx, dy] of [[-250, -110], [250, -100], [-150, -290], [160, -290]]) {
     mundo.carpas.push({ x: p.x + dx, y: p.y + dy, pieles: true, giro: Math.atan2(-dx, -dy) });
     mundo.columnas.push({ x: p.x + dx, y: p.y + dy, r: 62 });
   }
-  cofre(-170, 20, ['lanza', 'armadura', 'carneAsada']);
-  cofre(170, 30, ['revolver', 'mazo', 'carbon']);
-  cofre(0, -200, ['rifle', 'shuriken', 'madera']);
+  cofre(-170, 20); cofre(170, 30); cofre(0, -200);
   mundo.cofres[mundo.cofres.length - 1].diamantes = CONFIG.diamantesRefugio;
 }
 
@@ -97,7 +95,7 @@ function ponerPantano(p) {
   mundo.sitios.push(s);
   for (let i = 0; i < 9; i++) { const a = i * 2.4, d = 110 + i * 34; s.charcos.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, r: azar(85, 150) }); }
   for (const [dx, dy, r] of [[-150, -110, 46], [-90, -70, 40], [40, -130, 44], [130, -80, 40], [-30, 30, 34], [190, 60, 30]]) mundo.columnas.push({ x: p.x + dx, y: p.y + dy, r });
-  s.cofre = { x: p.x + 60, y: p.y + 90, abierto: false, contenido: [elegir(PREMIOS.pantano)] };
+  s.cofre = { x: p.x + 60, y: p.y + 90, abierto: false, premios: PREMIOS.pantano };
   mundo.cofres.push(s.cofre);
 }
 
@@ -117,36 +115,36 @@ function ponerMina(p) {
   }
 }
 
-function ponerEstructura(tipo, p, arma) {
+function ponerEstructura(tipo, p, premios) {
   const s = { ...p, tipo, descubierto: false };
   mundo.sitios.push(s);
-  const cofre = (dx, dy, contenido) => mundo.cofres.push({ x: p.x + dx, y: p.y + dy, abierto: false, contenido });
+  const cofre = (dx, dy) => mundo.cofres.push({ x: p.x + dx, y: p.y + dy, abierto: false, premios });
   const pared = (dx, dy, ancho, fondo) => mundo.paredes.push({ x: p.x + dx, y: p.y + dy, ancho, fondo }); // ancho y fondo son la mitad
-  const premio = [arma, elegir(PREMIOS.extras), elegir(PREMIOS.extras)];
   if (tipo === 'cabana') { // 4 paredes, con el hueco de la puerta al sur
     pared(0, -92, 118, 5); pared(-113, 0, 5, 92); pared(113, 0, 5, 92); pared(-73, 92, 45, 5); pared(73, 92, 45, 5);
-    cofre(-60, -58, premio);
+    cofre(-60, -58);
   } else if (tipo === 'hospital') {
     pared(0, -125, 190, 6); pared(-185, 0, 6, 125); pared(185, 0, 6, 125); pared(-110, 125, 80, 6); pared(110, 125, 80, 6); pared(55, -65, 6, 60);
-    const { vendaje, botiquin } = PREMIOS.hospital;
-    cofre(-110, -88, new Array(vendaje).fill('vendaje')); cofre(120, -88, new Array(botiquin).fill('botiquin'));
+    // Los vendajes y los kits están a la vista, en los estantes del fondo
+    for (let i = 0; i < ESTANTES_HOSPITAL.vendaje; i++) soltar('vendaje', p.x - 150 + i * 32, p.y - 104, undefined, ALTO_ESTANTE);
+    for (let i = 0; i < ESTANTES_HOSPITAL.botiquin; i++) soltar('botiquin', p.x + 90 + i * 34, p.y - 104, undefined, ALTO_ESTANTE);
     for (const [dx, dy] of [[-140, 10], [-140, 75], [130, 40]]) mundo.columnas.push({ x: p.x + dx, y: p.y + dy, r: 20 }); // camillas
   } else if (tipo === 'torre') {
     for (const a of [-1, 1]) for (const b of [-1, 1]) mundo.columnas.push({ x: p.x + a * 58, y: p.y + b * 58, r: 9 });
-    cofre(0, 0, premio);
+    cofre(0, 0);
   } else if (tipo === 'ruina') {
     s.pilares = [];
     for (let i = 0; i < 8; i++) {
       const o = { x: p.x + Math.cos(i * .785) * 130, y: p.y + Math.sin(i * .785) * 130, r: 17, alto: azar(.9, 3.6) };
       s.pilares.push(o); mundo.columnas.push(o);
     }
-    cofre(0, 0, premio);
+    cofre(0, 0);
   } else {
     for (const [dx, dy] of [[-85, -40], [85, -50]]) {
       mundo.carpas.push({ x: p.x + dx, y: p.y + dy, pieles: false, giro: Math.atan2(-dx, 60) });
       mundo.columnas.push({ x: p.x + dx, y: p.y + dy, r: 52 });
     }
-    cofre(0, -70, premio);
+    cofre(0, -70);
   }
 }
 
@@ -262,8 +260,9 @@ function ponerRamas(cuantas) {
   for (let i = 0; i < cuantas; i++) { const p = puntoAlAzar(); soltar('rama', p.x, p.y); }
 }
 // Deja un objeto en el suelo. "balas" conserva los tiros que le quedaban al arma.
-function soltar(id, x, y, balas) {
-  mundo.suelo.push({ id, x, y, balas, giro: azar(0, 6.28) }); mundo.cambio = true;
+const ALTO_ESTANTE = .8; // metros
+function soltar(id, x, y, balas, alto = 0) { // alto: metros sobre el piso
+  mundo.suelo.push({ id, x, y, balas, alto, giro: azar(0, 6.28) }); mundo.cambio = true;
 }
 
 function reponerCriaturas(tipo) {

@@ -174,6 +174,7 @@ function medirVelocidad(ahora) {
 function cambiarCalidad(c) { calidad = c; guardar('calidad', c); ajustarTamano(); $('botonCalidad').textContent = 'Calidad: ' + c; }
 
 // ---- TECLADO Y MOUSE ----
+let ultimoToque = 0; // cuándo se tocó por última vez la tecla de adelante
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   encenderAudio();
@@ -182,6 +183,11 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
   teclas[e.code] = true;
   if (e.repeat) return;
+  if (e.code === 'KeyW' || e.code === 'ArrowUp') { // dos toques seguidos: correr
+    const ahora = performance.now() / 1000;
+    if (ahora - ultimoToque < CONFIG.segundosDobleToque) jugador.corriendo = true;
+    ultimoToque = ahora;
+  }
   if (e.code.startsWith('Digit')) {
     const n = (Number(e.code.slice(5)) + 9) % 10; // 1..9 y el 0 es el espacio 10
     if (n < jugador.maleta.length) jugador.elegido = n;
