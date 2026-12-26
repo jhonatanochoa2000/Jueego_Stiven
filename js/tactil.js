@@ -20,7 +20,7 @@ function prepararTactil() {
 }
 function soltarDedos() {
   dedoPalanca = dedoCamara = dedoUsar = null; raton.abajo = false; palanca.x = palanca.y = 0;
-  $('palanca').firstElementChild.style.transform = ''; $('palanca').classList.remove('activa', 'corre'); $('masBotones').hidden = true;
+  $('palanca').firstElementChild.style.transform = ''; $('palanca').classList.remove('activa', 'corre'); $('botones').classList.remove('mas');
 }
 
 const zona = $('tactil');
@@ -66,7 +66,7 @@ zona.addEventListener('pointercancel', levantarDedo);
 function pulsarBoton(nombre) {
   const hacer = {
     saltar, apuntar: () => apuntar(!jugador.apuntando), luz: alternarLinterna, construir: abrirConstruir, pausa: pausar,
-    accion: () => buscarAccion()?.hacer(), mas: () => { $('masBotones').hidden = !$('masBotones').hidden; },
+    accion: () => buscarAccion()?.hacer(), mas: () => $('botones').classList.toggle('mas'),
     bano: irAlBano, soltar: soltarDeLaMano, carbon: echarCarbon, recargar: recargarYa,
   }[nombre];
   if (hacer) hacer();
